@@ -26,6 +26,20 @@ npx ai-site-check yoursite.com --json
 
 The full scan needs a headless browser once: `npx playwright install chromium-headless-shell`. Without it you get the quick check.
 
+## Use with Claude
+
+**Claude Code plugin** (MCP servers plus a skill that checks your site and fixes the issues in your code):
+
+```
+/plugin install site-check --marketplace kenblack322/ai-site-check
+```
+
+Then just ask: *"check mysite.com before launch"*, *"why do my Lovable form submissions not arrive?"*, *"audit the SEO and schema of this page and fix it"*.
+
+**Claude Desktop extension**: download `ai-site-check-<version>.mcpb` from the [latest release](https://github.com/kenblack322/ai-site-check/releases/latest) and double-click it. No config files.
+
+**Claude.ai and other MCP clients**: add the remote server `https://misharin.dev/mcp`.
+
 ## MCP
 
 Remote, no install (Claude Code):

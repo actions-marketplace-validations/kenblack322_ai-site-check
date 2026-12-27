@@ -1,0 +1,10 @@
+{
+  "name": "site-check",
+  "version": "0.3.0",
+  "description": "Check any website before launch with 117 automated checks and fix the issues in your code. Free, read-only, no API key.",
+  "author": { "name": "Iurii Misharin", "url": "https://misharin.dev" },
+  "homepage": "https://misharin.dev/tools/site-check",
+  "repository": "https://github.com/kenblack322/ai-site-check",
+  "license": "MIT",
+  "keywords": ["seo", "qa", "launch", "lovable", "bolt", "webflow", "accessibility", "schema", "mcp"]
+}

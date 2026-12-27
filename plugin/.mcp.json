@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "site-check": { "type": "http", "url": "https://misharin.dev/mcp" },
+    "site-check-local": { "command": "npx", "args": ["-y", "ai-site-check@latest", "mcp"] }
+  }
+}

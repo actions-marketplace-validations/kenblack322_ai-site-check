@@ -1,0 +1,61 @@
+{
+  "manifest_version": "0.2",
+  "name": "ai-site-check",
+  "display_name": "AI Site Check",
+  "version": "0.3.0",
+  "description": "Check any website before launch: dead backend, fake forms, exposed keys, consent, JSON-LD and more.",
+  "long_description": "Free launch check with 117 automated checks (full list: https://misharin.dev/tools/checks), built for sites made with Lovable, Bolt, v0, Replit, Framer AI, Webflow or Cursor. Finds a paused Supabase backend, forms that show success but send nothing, secret API keys in public code, builder defaults, missing meta and sitemap, invalid JSON-LD, render-blocking scripts and consent problems. Each issue comes with a fix prompt for your builder. Read-only: nothing is ever submitted to the site.",
+  "author": {
+    "name": "Iurii Misharin",
+    "url": "https://misharin.dev"
+  },
+  "homepage": "https://misharin.dev/tools/site-check",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kenblack322/ai-site-check"
+  },
+  "documentation": "https://github.com/kenblack322/ai-site-check#readme",
+  "support": "https://github.com/kenblack322/ai-site-check/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": [
+    "seo",
+    "qa",
+    "website",
+    "launch",
+    "lovable",
+    "webflow",
+    "accessibility"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/bin/ai-site-check.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/bin/ai-site-check.mjs",
+        "mcp"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "check_site",
+      "description": "Quick launch check of a public website (no browser)."
+    },
+    {
+      "name": "scan_site_full",
+      "description": "Full browser scan; falls back to the quick check when no browser is installed."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}
