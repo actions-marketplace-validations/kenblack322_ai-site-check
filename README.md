@@ -1,6 +1,6 @@
 # ai-site-check
 
-[![mcptry](https://mcptry.com/badge/dev.misharin/ai-site-check)](https://mcptry.com/servers/dev.misharin/ai-site-check) [![npm](https://img.shields.io/npm/v/ai-site-check)](https://www.npmjs.com/package/ai-site-check)
+[![Glama](https://glama.ai/mcp/servers/kenblack322/ai-site-check/badges/score.svg)](https://glama.ai/mcp/servers/kenblack322/ai-site-check) [![mcptry](https://mcptry.com/badge/dev.misharin/ai-site-check)](https://mcptry.com/servers/dev.misharin/ai-site-check) [![npm](https://img.shields.io/npm/v/ai-site-check)](https://www.npmjs.com/package/ai-site-check)
 
 Free launch check for websites built with **Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor**. CLI and MCP server. **127 automated checks**, full list: https://misharin.dev/tools/checks
 
