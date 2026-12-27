@@ -5,7 +5,7 @@ description: Check a website before launch or when it loses leads, then fix what
 
 # Site launch check
 
-Free, read-only checks by ai-site-check (117 checks, list at https://misharin.dev/tools/checks). Nothing is ever submitted to the site.
+Free, read-only checks by ai-site-check (127 checks, list at https://misharin.dev/tools/checks). Nothing is ever submitted to the site.
 
 ## Pick the right check
 

@@ -5,9 +5,9 @@ import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.
 import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask } from './patterns.mjs';
 import { parseRobots, makeCollector, trunc, UA_TOKEN } from './util.mjs';
 import { enrich } from './report.mjs';
-import { rawHtmlChecks, validateJsonLd } from './extra.mjs';
+import { rawHtmlChecks, validateJsonLd, aiVisibility } from './extra.mjs';
 
-export const QUICK_VERSION = '0.3.0';
+export const QUICK_VERSION = '0.4.0';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;
@@ -134,6 +134,11 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   for (const f of rc.findings) add(f);
   meta.trackers = rc.trackers; meta.cmp = rc.cmp;
   if (rc.trackers.length && rc.cmp) add({ id: 'consent-check-full', cat: 'security', sev: 'info', title: `Consent banner (${rc.cmp}) and trackers (${rc.trackers.join(', ')}) found`, detail: 'Whether tracking waits for consent can only be tested in a browser: run the full scan (npx ai-site-check <url>).' });
+  // AI visibility: AI bots in robots.txt, llms.txt, hidden instructions, dates, authors, sameAs, feeds, stuffing
+  const llms = await get(`${origin}/llms.txt`, { timeout: 6000 }); meta.requests++;
+  const llmsTxt = llms.status === 200 && !/<html|<!doctype/i.test(llms.body.slice(0, 300)) ? llms.body.slice(0, 200000) : null;
+  for (const f of aiVisibility({ html, text, robotsTxt: robotsRes.status === 200 ? robotsRes.body : '', llmsTxt, isHome: true })) add(f);
+
   const ldBlocks = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
   if (ldBlocks.length) {
     const v = validateJsonLd(ldBlocks, text.length > 500 ? text : ''); // SPA: no visible text without a browser, skip visibility checks

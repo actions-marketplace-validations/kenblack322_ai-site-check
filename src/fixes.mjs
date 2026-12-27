@@ -104,6 +104,19 @@ Object.assign(T, {
   'focus-not-visible': (f, b) => NOCODE(b) ? 'Add a visible focus style: select links and buttons, Focus (Keyboard) state, add an outline or box shadow. Remove any global outline: none.' : 'Remove outline: none from global CSS and add a visible :focus-visible style for links, buttons and inputs (for example outline: 2px solid currentColor; outline-offset: 2px).',
 });
 
+// ---- AI visibility ----
+Object.assign(T, {
+  'ai-search-bots-blocked': (f, b) => NOCODE(b) ? 'Open Site settings, SEO, robots.txt and remove the Disallow rules for these AI search bots (keep them allowed). Training bots like GPTBot or Google-Extended can stay blocked if you prefer.' : 'Edit public/robots.txt: remove Disallow rules for OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Googlebot and Bingbot. Keep training bots (GPTBot, ClaudeBot, Google-Extended) as you prefer.',
+  'llms-txt-missing': (f, b) => NOCODE(b) ? 'Webflow serves llms.txt from a file: create a Markdown llms.txt ("# Site name", "> one-line summary", then "## Pages" with [title](url): description lines) and host it at /llms.txt (in Webflow via a reverse proxy or a redirect to a hosted file).' : 'Create public/llms.txt in Markdown: "# <Site name>", a "> one-line summary", then "## Pages" with "- [Title](https://...): what it is" for the 5 to 15 most important pages.',
+  'llms-txt-malformed': () => 'Rewrite /llms.txt to the llmstxt.org format: "# Site name", "> summary", then "## Section" headings with "- [Title](absolute URL): short description" lines. Serve it as plain text, not HTML.',
+  'ai-prompt-injection': () => 'Remove the hidden text or HTML comment that gives instructions to AI assistants. Search and AI engines treat it as manipulation. Check plugins, embeds and custom code for where it comes from.',
+  'article-date-missing': (f, b) => NOCODE(b) ? 'On the blog CMS template add a visible date (bind the Published date field) and add datePublished and dateModified to the Article JSON-LD in page settings.' : 'Add a visible publish date to article pages and datePublished (plus dateModified after real updates) to the Article JSON-LD.',
+  'article-author-missing': (f, b) => NOCODE(b) ? 'Add an Author reference field to the blog collection, show the author on the template, and add "author": {"@type": "Person", "name": ..., "url": ...} to the Article JSON-LD.' : 'Add a visible byline to article pages and "author": {"@type":"Person","name":"...","url":"..."} to the Article JSON-LD.',
+  'schema-sameas-missing': () => 'Add "sameAs": [LinkedIn, GitHub, X, Crunchbase or Wikipedia profile URLs] to your Organization or Person JSON-LD.',
+  'feed-missing': (f, b) => NOCODE(b) ? 'Webflow generates RSS for CMS collections: enable it in the collection settings and add <link rel="alternate" type="application/rss+xml" href="..."> to the head.' : 'Generate an RSS feed for blog posts (for example /blog/feed.xml) and link it in <head> with rel="alternate" type="application/rss+xml".',
+  'keyword-stuffing': (f) => `Rewrite the page so ${f.title.split('"')[1] || 'the main keyword'} appears naturally, use synonyms and say things once.`,
+});
+
 export function fixPrompt(f, builder) {
   const key = f.id.startsWith('axe-') ? 'axe' : f.id;
   if (key === 'axe') return `Fix this accessibility issue across the site: ${f.title}. Example element: ${(f.evidence || [])[0] ?? ''}`;

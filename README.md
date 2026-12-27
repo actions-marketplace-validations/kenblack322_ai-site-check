@@ -1,6 +1,6 @@
 # ai-site-check
 
-Free launch check for websites built with **Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor**. CLI and MCP server. **117 automated checks**, full list: https://misharin.dev/tools/checks
+Free launch check for websites built with **Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor**. CLI and MCP server. **127 automated checks**, full list: https://misharin.dev/tools/checks
 
 It finds what makes an AI-built site lose customers or look unfinished:
 
@@ -12,6 +12,7 @@ It finds what makes an AI-built site lose customers or look unfinished:
 - **Structured data**: invalid JSON-LD, missing fields Google requires per type, non ISO dates, FAQ schema that is not visible on the page.
 - **Images**: heavy files, JPG/PNG that should be WebP, images far larger than shown, no srcset, no lazy loading, a lazy hero image.
 - **Accessibility and markup**: keyboard traps and invisible focus (tested by pressing Tab), duplicate ids, render-blocking scripts, default Webflow form messages.
+- **AI visibility**: AI search bots blocked in robots.txt, missing or broken llms.txt, hidden instructions aimed at AI assistants (prompt injection), articles without date or author, no sameAs profiles, blog without RSS, keyword stuffing.
 - **Full scan only**: all pages in a real browser, mobile layout at 375px, broken links and buttons, accessibility (axe), speed.
 
 Every issue comes with a prompt you can paste into your builder. Read-only: nothing is ever submitted to the site, robots.txt is respected.

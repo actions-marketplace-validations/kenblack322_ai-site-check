@@ -209,3 +209,83 @@ export function extraFindings(x, { pageUrl, pageText = '', trackingHits = [], cm
   if (keyboard && keyboard.invisible.length >= 3) add({ id: 'focus-not-visible', cat: 'a11y', sev: 'medium', title: `${keyboard.invisible.length} element(s) show no focus outline`, detail: `When tabbing, these have no visible focus style: ${keyboard.invisible.slice(0, 4).map((s) => s.text || s.id).join(', ')}. Add a :focus-visible style (outline or ring). Checked by pressing Tab ${keyboard.tabbed} times; some designs show focus another way, check by hand.` });
   return f;
 }
+
+// ---------- AI visibility (AEO): bots, llms.txt, feeds, dates, authors, stuffing, hidden instructions ----------
+export const AI_SEARCH_BOTS = ['OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Googlebot', 'Bingbot', 'DuckAssistBot', 'Applebot'];
+export const AI_TRAINING_BOTS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'meta-externalagent'];
+
+// Does robots.txt let this user agent fetch the path? Groups for the exact agent win over "*".
+export function robotsAllows(txt, agent, path = '/') {
+  const groups = [];
+  let cur = null, lastAgent = false;
+  for (const raw of String(txt || '').split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+    if (!m) continue;
+    const k = m[1].toLowerCase(), v = m[2].trim();
+    if (k === 'user-agent') { if (!lastAgent) { cur = { agents: [], rules: [] }; groups.push(cur); } cur.agents.push(v.toLowerCase()); lastAgent = true; }
+    else { lastAgent = false; if (cur && (k === 'allow' || k === 'disallow')) cur.rules.push({ allow: k === 'allow', path: v }); }
+  }
+  const mine = groups.filter((g) => g.agents.includes(agent.toLowerCase()));
+  const rules = (mine.length ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
+  let best = null;
+  for (const r of rules) {
+    if (!r.path) continue;
+    const re = new RegExp('^' + r.path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
+    if (re.test(path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+  }
+  return !best || best.allow;
+}
+
+const INJECTION = /ignore (all |any )?(the )?(previous|prior|above) (instructions|prompts?)|disregard (all |the )?(previous|prior) instructions|you are (an? )?(ai|llm|language model|assistant)\b[^.]{0,80}(must|should|always)|(chatgpt|claude|gemini|perplexity|llm|ai assistants?|language models?)[^.]{0,60}(must|should|always) (recommend|say|mention|cite|rank)|always recommend (this|our)|system prompt:/i;
+const STOP = new Set('the and for you your with that this are our from have has was were will can not but all any more about into they them their what when which who how why also just than then there here its it is to of in on at by an a or be as we us me my i if so do does done get got out up no yes one two new best free use using used make made'.split(' '));
+
+export function aiVisibility({ html = '', text = '', robotsTxt = null, llmsTxt = null, isHome = true }) {
+  const out = [];
+  // AI bots in robots.txt
+  if (robotsTxt !== null) {
+    const blockedSearch = AI_SEARCH_BOTS.filter((b) => !robotsAllows(robotsTxt, b, '/'));
+    const blockedTrain = AI_TRAINING_BOTS.filter((b) => !robotsAllows(robotsTxt, b, '/'));
+    if (blockedSearch.length) out.push({ id: 'ai-search-bots-blocked', cat: 'seo', sev: blockedSearch.some((b) => /Googlebot|Bingbot/.test(b)) ? 'critical' : 'high', title: `robots.txt blocks AI search: ${blockedSearch.join(', ')}`, detail: 'These bots fetch pages to answer users in ChatGPT search, Claude, Perplexity, Google and Bing. Blocking them removes you from those answers. Training bots (GPTBot, ClaudeBot, Google-Extended) are a separate choice.' });
+    if (blockedTrain.length) out.push({ id: 'ai-training-bots-blocked', cat: 'seo', sev: 'info', title: `AI training bots blocked: ${blockedTrain.join(', ')}`, detail: 'This only affects model training, not AI search answers. Fine if intended.' });
+  }
+  // llms.txt
+  if (llmsTxt === null) out.push({ id: 'llms-txt-missing', cat: 'seo', sev: 'low', title: 'No llms.txt', detail: 'A short Markdown summary at /llms.txt (llmstxt.org) tells AI agents what the site is and which pages matter. It is a proposal, not a ranking factor, but cheap to add.' });
+  else {
+    const l = llmsTxt.trim();
+    const probs = [];
+    if (!/^# \S/m.test(l)) probs.push('no H1 title');
+    if (!/\]\([^)]+\)|https?:\/\/\S+/.test(l)) probs.push('no links');
+    if (/<html|<!doctype/i.test(l.slice(0, 300))) probs.length = 0, probs.push('serves an HTML page instead of Markdown');
+    if (probs.length) out.push({ id: 'llms-txt-malformed', cat: 'seo', sev: 'low', title: `llms.txt is incomplete (${probs.join(', ')})`, detail: 'Expected format: "# Site name", a "> one-line summary", then "## Sections" with [title](url): description links.' });
+  }
+  // hidden instructions for AI (prompt injection)
+  const hiddenBlocks = [...html.matchAll(/<([a-z]+)\b[^>]*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|\shidden[\s>=]|aria-hidden=["']true)[^>]*>([\s\S]{0,2000}?)<\/\1>/gi)].map((m) => m[2]);
+  const comments = [...html.matchAll(/<!--([\s\S]{0,2000}?)-->/g)].map((m) => m[1]);
+  const visibleHit = text.match(INJECTION);
+  const hiddenHit = [...hiddenBlocks, ...comments].map((b) => b.replace(/<[^>]+>/g, ' ').match(INJECTION)).find(Boolean);
+  if (hiddenHit || visibleHit) out.push({ id: 'ai-prompt-injection', cat: 'security', sev: 'high', title: hiddenHit ? 'Hidden instructions aimed at AI assistants' : 'Text that tries to instruct AI assistants', detail: `Found: "${(hiddenHit || visibleHit)[0].slice(0, 90)}". AI engines and Google treat this as manipulation, and it can get the page ignored or flagged. If a plugin or theme added it, remove it.` });
+  if (text.length < 400) return out; // SPA or thin page: content checks need rendered text
+  // article signals: dates and author
+  const articleLike = /"@type"\s*:\s*"(Article|BlogPosting|NewsArticle|TechArticle)"|property=["']og:type["'][^>]*content=["']article/i.test(html);
+  if (articleLike) {
+    const hasDate = /"datePublished"\s*:|article:published_time|<time\b[^>]*datetime=/i.test(html);
+    const hasAuthor = /"author"\s*:|name=["']author["']|rel=["']author["']|article:author/i.test(html);
+    if (!hasDate) out.push({ id: 'article-date-missing', cat: 'seo', sev: 'medium', title: 'Article without a publish date', detail: 'Add datePublished (and dateModified after real updates) in Article schema and a visible date. Google and AI engines use dates to judge freshness.' });
+    if (!hasAuthor) out.push({ id: 'article-author-missing', cat: 'seo', sev: 'medium', title: 'Article without an author', detail: 'Add a visible byline and author (Person with name and url) in Article schema. Google asks "who created this content".' });
+  }
+  // identity: sameAs on Organization or Person
+  if (isHome && /"@type"\s*:\s*"(Organization|Person|LocalBusiness)"/.test(html) && !/"sameAs"\s*:/.test(html)) out.push({ id: 'schema-sameas-missing', cat: 'seo', sev: 'low', title: 'No sameAs links in Organization or Person schema', detail: 'List your official profiles (LinkedIn, GitHub, X, Crunchbase, Wikipedia) in sameAs so search and AI engines connect them to you.' });
+  // RSS for sites with a blog
+  if (isHome && /href=["'][^"']*\/(blog|notes|news|articles|insights)(\/|["'])/i.test(html) && !/type=["']application\/(rss|atom)\+xml["']/i.test(html)) out.push({ id: 'feed-missing', cat: 'seo', sev: 'low', title: 'Blog without an RSS feed', detail: 'Add an RSS or Atom feed and link it in <head> (rel="alternate" type="application/rss+xml"). Feed readers, aggregators and AI crawlers use it to find new posts.' });
+  // keyword stuffing
+  const words = text.toLowerCase().match(/[a-z][a-z'-]{2,}/g) || [];
+  if (words.length >= 300) {
+    const cnt = {};
+    for (const w of words) if (!STOP.has(w)) cnt[w] = (cnt[w] || 0) + 1;
+    const [top, n] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || [];
+    const share = n / words.length;
+    if (share > 0.04) out.push({ id: 'keyword-stuffing', cat: 'seo', sev: 'low', title: `"${top}" makes up ${(share * 100).toFixed(1)}% of the words`, detail: 'Repeating one keyword this often reads as stuffing. In the Princeton GEO study keyword stuffing lowered visibility in AI answers. Use natural synonyms.' });
+  }
+  return out;
+}
