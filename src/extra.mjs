@@ -1,0 +1,211 @@
+// Extra checks: consent and tracking, analytics, images, JSON-LD, keyboard focus, duplicate ids,
+// render-blocking scripts, default form messages. Written from scratch for ai-site-check.
+// Pure helpers work on raw HTML (quick check, Worker) and on data collected in the browser (full scan).
+
+// ---------- trackers and consent ----------
+export const TRACKERS = [
+  { name: 'Google Analytics 4', load: /googletagmanager\.com\/gtag\/js\?id=G-|google-analytics\.com\/analytics\.js/i, hit: /google-analytics\.com\/(g\/)?collect|analytics\.google\.com\/g\/collect|region1\.google-analytics\.com/i, id: /\bG-[A-Z0-9]{6,12}\b/g },
+  { name: 'Google Tag Manager', load: /googletagmanager\.com\/gtm\.js|['"]GTM-[A-Z0-9]{4,9}['"]/i, hit: null, id: /\bGTM-[A-Z0-9]{4,9}\b/g },
+  { name: 'Google Ads', load: /googleadservices\.com|googletagmanager\.com\/gtag\/js\?id=AW-/i, hit: /googleadservices\.com\/pagead\/conversion|google\.com\/pagead\/1p-user-list|googleads\.g\.doubleclick\.net\/pagead/i, id: /\bAW-\d{6,12}\b/g },
+  { name: 'Meta Pixel', load: /connect\.facebook\.net\/[^/]+\/fbevents\.js/i, hit: /facebook\.com\/tr[/?]/i },
+  { name: 'LinkedIn Insight', load: /snap\.licdn\.com\/li\.lms-analytics/i, hit: /px\.ads\.linkedin\.com|linkedin\.com\/px\//i },
+  { name: 'TikTok Pixel', load: /analytics\.tiktok\.com\/i18n\/pixel/i, hit: /analytics\.tiktok\.com\/api\/v2\/pixel/i },
+  { name: 'Hotjar', load: /static\.hotjar\.com/i, hit: /(in|vc|content)\.hotjar\.(com|io)/i },
+  { name: 'Microsoft Clarity', load: /clarity\.ms\/tag/i, hit: /[a-z]\.clarity\.ms\/collect/i },
+  { name: 'Segment', load: /cdn\.segment\.com\/analytics\.js|analytics\.load\(/i, hit: /api\.segment\.io\/v1/i },
+  { name: 'Mixpanel', load: /cdn\.mxpnl\.com|mixpanel\.init\(/i, hit: /api(-js)?\.mixpanel\.com\/track/i },
+  { name: 'Amplitude', load: /cdn\.amplitude\.com|amplitude\.init\(/i, hit: /api2?\.amplitude\.com/i },
+  { name: 'Heap', load: /cdn\.heapanalytics\.com|heap\.load\(/i, hit: /heapanalytics\.com\/h/i },
+  { name: 'PostHog', load: /posthog\.init\(|us-assets\.i\.posthog\.com|eu-assets\.i\.posthog\.com/i, hit: /(us|eu)\.i\.posthog\.com\/(e|batch|i)\//i },
+  { name: 'Matomo', load: /matomo\.js|piwik\.js|_paq\.push/i, hit: /matomo\.php|piwik\.php/i },
+  { name: 'HubSpot', load: /js\.hs-scripts\.com|js\.hs-analytics\.net/i, hit: /track\.hubspot\.com\/__pt/i },
+];
+// Cookieless or consent-friendly analytics: no banner needed for them alone.
+export const PRIVACY_ANALYTICS = /plausible\.io\/js|cdn\.usefathom\.com|_vercel\/insights|umami|simpleanalytics|cloudflareinsights\.com|pirsch\.io|goatcounter/i;
+export const CMP = [
+  ['Cookiebot', /consent\.cookiebot\.com|CookieConsent|cookiebot/i],
+  ['OneTrust', /cdn\.cookielaw\.org|onetrust|optanon/i],
+  ['Usercentrics', /usercentrics/i],
+  ['iubenda', /iubenda/i],
+  ['Termly', /termly\.io/i],
+  ['CookieYes', /cookieyes|cky-consent/i],
+  ['Osano', /osano/i],
+  ['Complianz', /complianz|cmplz/i],
+  ['Finsweet Cookie Consent', /fs-cc|finsweet.*cookie|cookie-consent@/i],
+  ['Klaro', /klaro/i],
+  ['CookieConsent (orestbida)', /orestbida|cookieconsent\.umd|cc--main|cm__/i],
+  ['Axeptio', /axeptio/i],
+  ['Didomi', /didomi/i],
+  ['Webflow consent (custom)', /cookie[-_ ]?(banner|consent|notice)|data-cookie|accept[-_ ]?cookies/i],
+];
+
+export function detectTrackers(htmlOrUrls) {
+  const s = Array.isArray(htmlOrUrls) ? htmlOrUrls.join('\n') : htmlOrUrls;
+  const found = [];
+  for (const t of TRACKERS) if (t.load.test(s) || (t.hit && t.hit.test(s))) found.push(t.name);
+  return found;
+}
+export function detectCmp(html) { const c = CMP.find(([, re]) => re.test(html)); return c ? c[0] : null; }
+export function trackingIds(html) {
+  const ids = {};
+  for (const t of TRACKERS) if (t.id) for (const m of html.matchAll(t.id)) ids[m[0]] = (ids[m[0]] || 0) + 1;
+  return ids;
+}
+// A request that sends a hit. GA4 with Consent Mode "denied" still pings, marked gcs=G100: that is allowed.
+export function isTrackingHit(url) {
+  for (const t of TRACKERS) if (t.hit && t.hit.test(url)) {
+    if (/[?&]gcs=G1[0-1]0\b/.test(url) && /gcs=G100/.test(url)) return null; // analytics_storage denied
+    return t.name;
+  }
+  return null;
+}
+
+// ---------- JSON-LD ----------
+const REQUIRED = {
+  Article: [['headline'], ['image'], ['datePublished']], BlogPosting: [['headline'], ['image'], ['datePublished']], NewsArticle: [['headline'], ['image'], ['datePublished']], TechArticle: [['headline']],
+  Organization: [['name'], ['url']], LocalBusiness: [['name'], ['address']], Person: [['name']], WebSite: [['name'], ['url']],
+  Product: [['name'], ['offers', 'review', 'aggregateRating']], Offer: [['price', 'priceSpecification']],
+  FAQPage: [['mainEntity']], BreadcrumbList: [['itemListElement']], Event: [['name'], ['startDate'], ['location']],
+  SoftwareApplication: [['name'], ['offers', 'aggregateRating']], WebApplication: [['name']], VideoObject: [['name'], ['thumbnailUrl'], ['uploadDate']],
+  Recipe: [['name'], ['image']], JobPosting: [['title'], ['datePosted'], ['description'], ['hiringOrganization']],
+};
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+export function validateJsonLd(blocks, pageText = '') {
+  const issues = [];
+  const types = [];
+  blocks.forEach((raw, i) => {
+    const where = `block ${i + 1}`;
+    let data;
+    try { data = JSON.parse(raw.trim()); } catch (e) { issues.push({ sev: 'high', id: 'jsonld-invalid', msg: `${where} is not valid JSON (${String(e.message).slice(0, 80)}). Search engines ignore the whole block.` }); return; }
+    const nodes = [];
+    const walk = (n) => { if (Array.isArray(n)) n.forEach(walk); else if (n && typeof n === 'object') { if (n['@type']) nodes.push(n); if (n['@graph']) walk(n['@graph']); } };
+    walk(data);
+    const ctx = (Array.isArray(data) ? data[0] : data)?.['@context'];
+    if (!ctx || !/schema\.org/.test(JSON.stringify(ctx))) issues.push({ sev: 'medium', id: 'jsonld-incomplete', msg: `${where} has no "@context": "https://schema.org".` });
+    if (!nodes.length) issues.push({ sev: 'medium', id: 'jsonld-incomplete', msg: `${where} has no "@type".` });
+    for (const n of nodes) {
+      const t = [].concat(n['@type'])[0];
+      types.push(t);
+      for (const alts of REQUIRED[t] || []) if (!alts.some((k) => n[k] !== undefined && n[k] !== '' && !(Array.isArray(n[k]) && !n[k].length))) issues.push({ sev: 'medium', id: 'jsonld-incomplete', msg: `${t} is missing "${alts.join('" or "')}", required for Google rich results.` });
+      for (const k of ['datePublished', 'dateModified', 'startDate', 'endDate', 'uploadDate', 'datePosted']) if (typeof n[k] === 'string' && !ISO_DATE.test(n[k])) issues.push({ sev: 'medium', id: 'jsonld-incomplete', msg: `${t}.${k} "${n[k].slice(0, 30)}" is not an ISO 8601 date (use 2026-12-27).` });
+      for (const k of ['url', 'logo', 'image']) { const v = typeof n[k] === 'string' ? n[k] : n[k]?.url; if (typeof v === 'string' && v && !/^https?:\/\//.test(v)) issues.push({ sev: 'low', id: 'jsonld-incomplete', msg: `${t}.${k} should be an absolute URL (${v.slice(0, 50)}).` }); }
+      if (t === 'FAQPage' && Array.isArray(n.mainEntity)) {
+        const bad = n.mainEntity.filter((q) => !q?.name || !(q?.acceptedAnswer?.text));
+        if (bad.length) issues.push({ sev: 'medium', id: 'jsonld-incomplete', msg: `FAQPage has ${bad.length} question(s) without "name" or "acceptedAnswer.text".` });
+        if (pageText) {
+          const norm = (s) => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
+          const page = norm(pageText);
+          const hidden = n.mainEntity.filter((q) => q?.name && !page.includes(norm(q.name).slice(0, 40)));
+          if (hidden.length) issues.push({ sev: 'low', id: 'jsonld-faq-not-visible', msg: `${hidden.length} FAQ question(s) in the schema are not visible on the page, e.g. "${String(hidden[0].name).slice(0, 60)}". Google requires the content to be on the page.` });
+        }
+      }
+      if ((t === 'Product' || t === 'SoftwareApplication' || t === 'LocalBusiness') && n.aggregateRating && !/review|rating|stars?/i.test(pageText) && pageText) issues.push({ sev: 'low', id: 'jsonld-rating-not-visible', msg: `${t} has aggregateRating but no reviews or ratings are visible on the page.` });
+    }
+  });
+  return { types, issues };
+}
+
+// ---------- raw HTML checks (no browser) ----------
+const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, 'i'))?.[1] ?? null;
+export function rawHtmlChecks(html) {
+  const out = [];
+  const head = html.slice(0, (html.search(/<\/head>/i) + 1) || 60000);
+  // render-blocking scripts in <head>
+  const blocking = [...head.matchAll(/<script\b[^>]*\bsrc=["'][^"']+["'][^>]*>/gi)].map((m) => m[0]).filter((t) => !/\b(async|defer)\b/i.test(t) && !/type=["']module["']/i.test(t)).map((t) => attr(t, 'src'));
+  if (blocking.length) out.push({ id: 'render-blocking-script', cat: 'perf', sev: 'medium', title: `${blocking.length} render-blocking script(s) in <head>`, detail: `The browser stops drawing the page until these load: ${blocking.slice(0, 4).join(', ')}. Add defer (or async for independent tags), or move them before </body>.` });
+  // duplicate ids
+  const ids = {};
+  for (const m of html.matchAll(/\sid=["']([^"']+)["']/g)) ids[m[1]] = (ids[m[1]] || 0) + 1;
+  const dups = Object.entries(ids).filter(([, n]) => n > 1);
+  if (dups.length) out.push({ id: 'duplicate-id', cat: 'a11y', sev: 'low', title: `${dups.length} duplicate id value(s)`, detail: `For example ${dups.slice(0, 5).map(([k, n]) => `#${k} (${n}x)`).join(', ')}. Labels, anchors and scripts that point to an id pick the first one only.` });
+  // Webflow default form messages
+  const wfDone = /Thank you! Your submission has been received!/i.test(html), wfFail = /Oops! Something went wrong while submitting the form\./i.test(html);
+  if (wfDone || wfFail) out.push({ id: 'form-default-messages', cat: 'forms', sev: 'medium', title: 'Form still shows the default Webflow messages', detail: `${[wfDone && '"Thank you! Your submission has been received!"', wfFail && '"Oops! Something went wrong while submitting the form."'].filter(Boolean).join(' and ')}. Write success and error messages in your own words: what happens next and how to reach you if it fails.` });
+  // trackers and consent
+  const trackers = detectTrackers(html), cmp = detectCmp(html), privacyOnly = PRIVACY_ANALYTICS.test(html);
+  if (trackers.length && !cmp) out.push({ id: 'consent-missing', cat: 'security', sev: 'medium', title: `Trackers without a cookie consent banner (${trackers.join(', ')})`, detail: 'For visitors from the EU and UK these tools need consent before they set cookies or send data. Add a consent manager and Google Consent Mode, or switch to cookieless analytics.' });
+  if (!trackers.length && !privacyOnly) out.push({ id: 'analytics-missing', cat: 'seo', sev: 'info', title: 'No known analytics script in the page HTML', detail: 'If you track visits through your own bundle or a server-side tool, ignore this. Otherwise you will not know how many people visit or where they drop off. A cookieless tool (Plausible, Fathom, Vercel or Cloudflare Web Analytics) needs no consent banner.' });
+  const dupIds = Object.entries(trackingIds(html)).filter(([k, n]) => n > 1 && /^G-/.test(k) && (html.match(new RegExp(`gtag\\/js\\?id=${k}`, 'g')) || []).length > 1);
+  if (dupIds.length) out.push({ id: 'analytics-duplicate', cat: 'seo', sev: 'medium', title: `Google Analytics tag loaded twice (${dupIds.map(([k]) => k).join(', ')})`, detail: 'Every page view is counted twice. Keep one installation: either Site settings, or Google Tag Manager, not both.' });
+  return { findings: out, trackers, cmp };
+}
+
+// ---------- browser-side collectors (run with page.evaluate) ----------
+export function collectExtra() {
+  const vh = innerHeight;
+  const images = [...document.querySelectorAll('img')].map((i) => {
+    const r = i.getBoundingClientRect();
+    const src = i.currentSrc || i.src || '';
+    const e = performance.getEntriesByName(src)[0];
+    return { src: src.slice(0, 300), w: Math.round(r.width), h: Math.round(r.height), nw: i.naturalWidth, nh: i.naturalHeight, top: Math.round(r.top + scrollY), loading: i.getAttribute('loading') || '', srcset: !!(i.getAttribute('srcset') || i.closest('picture')?.querySelector('source[srcset]')), bytes: e ? (e.encodedBodySize || e.transferSize || 0) : 0, vh };
+  });
+  const jsonld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent || '');
+  const ids = {}; document.querySelectorAll('[id]').forEach((e) => { ids[e.id] = (ids[e.id] || 0) + 1; });
+  const dupIds = Object.entries(ids).filter(([, n]) => n > 1).slice(0, 20);
+  const html = document.documentElement.outerHTML.slice(0, 400000);
+  const wf = [...document.querySelectorAll('.w-form-done, .w-form-fail')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()).slice(0, 4);
+  return { images, jsonld, dupIds, html, wf, dataLayer: Array.isArray(window.dataLayer) ? window.dataLayer.length : -1, consentDefault: Array.isArray(window.dataLayer) && window.dataLayer.some((x) => x && x[0] === 'consent' && x[1] === 'default') };
+}
+
+// Press Tab through the page and record where focus goes and whether it is visible.
+export async function keyboardAudit(page, presses = 30) {
+  const seen = [];
+  for (let i = 0; i < presses; i++) {
+    await page.keyboard.press('Tab');
+    const f = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const cs = getComputedStyle(el);
+      const id = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+      const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+      const ring = cs.boxShadow && cs.boxShadow !== 'none';
+      return { id: id.slice(0, 80), visible: outline || ring, text: (el.innerText || el.getAttribute('aria-label') || el.value || '').trim().slice(0, 30), hidden: el.getBoundingClientRect().width === 0 };
+    }).catch(() => null);
+    if (f) seen.push(f);
+  }
+  const focusables = await page.evaluate(() => [...document.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((e) => !e.disabled && e.getBoundingClientRect().width > 0).length).catch(() => 0);
+  const distinct = new Set(seen.map((s) => s.id + s.text));
+  const lastTen = seen.slice(-10), lastDistinct = new Set(lastTen.map((s) => s.id + s.text));
+  const trap = focusables > 6 && seen.length >= 20 && lastDistinct.size <= 3 && distinct.size < Math.min(focusables, 12);
+  const invisible = seen.filter((s) => !s.visible && !s.hidden);
+  return { trap, trapAt: trap ? lastTen[0] : null, invisible: [...new Map(invisible.map((s) => [s.id + s.text, s])).values()], tabbed: seen.length, focusables };
+}
+
+// Turn browser data into findings.
+export function extraFindings(x, { pageUrl, pageText = '', trackingHits = [], cmp = null, keyboard = null } = {}) {
+  const f = [];
+  const add = (o) => f.push({ page: pageUrl, ...o });
+  // images (skip svg, data URIs and tiny icons)
+  const imgs = x.images.filter((i) => i.src && !/\.svg(\?|$)|^data:/i.test(i.src) && i.w * i.h > 64 * 64);
+  const kb = (b) => `${Math.round(b / 1024)} KB`;
+  const name = (s) => s.split('/').pop().split('?')[0].slice(0, 50);
+  const heavy = imgs.filter((i) => i.bytes > 300 * 1024).sort((a, b) => b.bytes - a.bytes);
+  if (heavy.length) add({ id: 'img-heavy', cat: 'perf', sev: heavy[0].bytes > 1024 * 1024 ? 'high' : 'medium', title: `${heavy.length} heavy image(s), the largest ${kb(heavy[0].bytes)}`, detail: heavy.slice(0, 4).map((i) => `${name(i.src)} ${kb(i.bytes)}`).join(', ') + '. Aim for under 200 KB per image.' });
+  const legacy = imgs.filter((i) => /\.(jpe?g|png)(\?|$)/i.test(i.src) && i.bytes > 100 * 1024);
+  if (legacy.length) add({ id: 'img-legacy-format', cat: 'perf', sev: 'low', title: `${legacy.length} large JPG/PNG image(s) could be WebP or AVIF`, detail: legacy.slice(0, 4).map((i) => name(i.src)).join(', ') + '. WebP is usually 25 to 35 percent smaller at the same quality.' });
+  const oversized = imgs.filter((i) => i.nw > 0 && i.w > 0 && i.nw > i.w * 2.5 && i.nw > 800 && !i.srcset);
+  if (oversized.length) add({ id: 'img-oversized', cat: 'perf', sev: 'medium', title: `${oversized.length} image(s) much larger than they are shown`, detail: oversized.slice(0, 4).map((i) => `${name(i.src)} ${i.nw}px shown at ${i.w}px`).join(', ') + '.' });
+  const noSrcset = imgs.filter((i) => i.w >= 400 && !i.srcset);
+  if (noSrcset.length >= 2) add({ id: 'img-no-srcset', cat: 'perf', sev: 'low', title: `${noSrcset.length} large image(s) without srcset`, detail: 'Phones download the desktop size. Use responsive images (in Webflow, images placed in the Designer get srcset automatically, background and embed images do not).' });
+  const belowFold = imgs.filter((i) => i.top > i.vh * 1.2 && i.loading !== 'lazy');
+  if (belowFold.length >= 3) add({ id: 'img-not-lazy', cat: 'perf', sev: 'low', title: `${belowFold.length} below-the-fold image(s) load eagerly`, detail: 'Add loading="lazy" to images that are not visible on first screen so the first screen loads faster.' });
+  const heroLazy = imgs.filter((i) => i.top < i.vh * 0.8 && i.w * i.h > 200 * 200 && i.loading === 'lazy');
+  if (heroLazy.length) add({ id: 'img-hero-lazy', cat: 'perf', sev: 'medium', title: 'A first-screen image is lazy-loaded', detail: `${name(heroLazy[0].src)} is visible on first screen but has loading="lazy", which delays the largest paint. Use loading="eager" for the hero image.` });
+  // JSON-LD
+  const v = validateJsonLd(x.jsonld, pageText);
+  const grouped = {};
+  for (const i of v.issues) (grouped[i.id] ||= []).push(i);
+  for (const [id, list] of Object.entries(grouped)) add({ id, cat: 'seo', sev: list.some((i) => i.sev === 'high') ? 'high' : list[0].sev, title: id === 'jsonld-invalid' ? 'Structured data (JSON-LD) is broken' : id === 'jsonld-incomplete' ? 'Structured data is missing required fields' : list[0].msg.split('.')[0], detail: list.slice(0, 5).map((i) => i.msg).join(' '), dedupe: `${id}|${pageUrl}` });
+  // duplicate ids
+  if (x.dupIds.length) add({ id: 'duplicate-id', cat: 'a11y', sev: 'low', title: `${x.dupIds.length} duplicate id value(s)`, detail: `For example ${x.dupIds.slice(0, 5).map(([k, n]) => `#${k} (${n}x)`).join(', ')}.` });
+  // default Webflow messages
+  if (x.wf.some((t) => /Thank you! Your submission has been received!|Oops! Something went wrong while submitting the form/i.test(t))) add({ id: 'form-default-messages', cat: 'forms', sev: 'medium', title: 'Form still shows the default Webflow messages', detail: 'Write success and error messages in your own words: what happens next and how to reach you if it fails.' });
+  // tracking before consent
+  if (trackingHits.length && cmp) add({ id: 'tracking-before-consent', cat: 'security', sev: 'high', title: `Tracking fires before consent (${[...new Set(trackingHits)].join(', ')})`, detail: `A ${cmp} banner is on the page, but these tools sent data before anyone clicked Accept. Block them until consent (Google Consent Mode default "denied", or tag triggers that wait for the consent event).` });
+  if (trackingHits.length && !cmp) add({ id: 'consent-missing', cat: 'security', sev: 'medium', title: `Tracking without a cookie consent banner (${[...new Set(trackingHits)].join(', ')})`, detail: 'For visitors from the EU and UK these tools need consent first. Add a consent manager with Google Consent Mode, or use cookieless analytics.' });
+  if (x.dataLayer === -1 && /googletagmanager\.com\/gtm\.js/.test(x.html)) add({ id: 'datalayer-missing', cat: 'seo', sev: 'low', title: 'Google Tag Manager without a dataLayer', detail: 'GTM is loaded but window.dataLayer does not exist, so tags that read events or consent state will not work.' });
+  // keyboard
+  if (keyboard?.trap) add({ id: 'keyboard-trap', cat: 'a11y', sev: 'high', title: 'Keyboard focus gets stuck', detail: `Pressing Tab keeps cycling inside ${keyboard.trapAt?.id || 'one element'}${keyboard.trapAt?.text ? ` ("${keyboard.trapAt.text}")` : ''}. Keyboard users cannot reach the rest of the page.` });
+  if (keyboard && keyboard.invisible.length >= 3) add({ id: 'focus-not-visible', cat: 'a11y', sev: 'medium', title: `${keyboard.invisible.length} element(s) show no focus outline`, detail: `When tabbing, these have no visible focus style: ${keyboard.invisible.slice(0, 4).map((s) => s.text || s.id).join(', ')}. Add a :focus-visible style (outline or ring). Checked by pressing Tab ${keyboard.tabbed} times; some designs show focus another way, check by hand.` });
+  return f;
+}

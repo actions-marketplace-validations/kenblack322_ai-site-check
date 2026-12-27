@@ -5,6 +5,7 @@ import { UA, politeFetch, parseRobots, makeCollector, sleep, sameSite, normPath,
 import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.mjs';
 import { createHash } from 'node:crypto';
 import { promises as dnsp } from 'node:dns';
+import { collectExtra, keyboardAudit, extraFindings, detectCmp, isTrackingHit, rawHtmlChecks } from './extra.mjs';
 import { PLACEHOLDER_PATTERNS, STOCK_NAMES, FAKE_COMPANIES, STOCK_AVATAR_HOSTS, TESTIMONIAL_HEADING, BIG_BRANDS, SOCIAL_ROOTS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, decodeJwt, mask } from './patterns.mjs';
 
 const NOT_FOUND_TEXT = /\b404\b.{0,80}(not found|doesn't exist|does not exist)|page not found|oops! page not found|this page could not be found|we couldn't find (that|this) page/i;
@@ -55,6 +56,8 @@ export async function scanSite(startUrl, opts = {}) {
   // 2. Browser
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage'] });
   const ctx = await browser.newContext({ userAgent: UA, viewport: { width: 1366, height: 900 }, ignoreHTTPSErrors: false });
+  // tests only: keep fixture pages from reaching real third-party hosts (requests are still observed, then aborted)
+  if (opts.blockExternal) await ctx.route('**/*', (r) => (isLocalHost(r.request().url()) ? r.continue() : r.abort('blockedbyclient')));
   const mctx = await browser.newContext({ userAgent: UA.replace('Macintosh; Intel Mac OS X 10_15_7', 'iPhone; CPU iPhone OS 17_0 like Mac OS X') + ' Mobile', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
   const scriptBodies = new Map(); // url -> text
@@ -128,6 +131,8 @@ export async function scanSite(startUrl, opts = {}) {
     page.on('console', (m) => { if (m.type() === 'error') errs.push(trunc(m.text(), 200)); });
     page.on('pageerror', (e) => errs.push(trunc('Uncaught: ' + e.message, 200)));
     page.on('requestfailed', (r) => { const f = r.failure()?.errorText || ''; if (!/ERR_ABORTED|net::ERR_BLOCKED_BY_CLIENT/.test(f)) failed.push({ url: r.url(), err: f, page: url }); });
+    const trackingHits = [];
+    page.on('request', (r) => { const h = isTrackingHit(r.url()); if (h) trackingHits.push(h); });
     let bytes = 0; let jsBytes = 0;
     page.on('response', async (r) => {
       meta.requests++;
@@ -167,6 +172,17 @@ export async function scanSite(startUrl, opts = {}) {
     await safe(() => page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight && y < 20000; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 90)); } window.scrollTo(0, 0); }));
     await page.waitForTimeout(400);
     const d = await safe(() => page.evaluate(extractDom));
+    // extra checks: consent and tracking (nothing is clicked, so any hit happened before consent), images, JSON-LD, ids, keyboard
+    try {
+      const isFirst = pageData.length === 0;
+      const x = await safe(() => page.evaluate(collectExtra));
+      const cmp = detectCmp(x.html);
+      const keyboard = isFirst ? await keyboardAudit(page).catch(() => null) : null;
+      if (isFirst) await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      const SITE_LEVEL = ['consent-missing', 'tracking-before-consent', 'analytics-missing', 'analytics-duplicate', 'datalayer-missing', 'keyboard-trap', 'focus-not-visible', 'form-default-messages'];
+      for (const f of extraFindings(x, { pageUrl: url, pageText: d.text, trackingHits, cmp, keyboard })) add({ ...f, dedupe: f.dedupe || (SITE_LEVEL.includes(f.id) ? f.id : `${f.id}|${url}`) });
+      if (isFirst) for (const f of rawHtmlChecks(raw.body).findings) if (['render-blocking-script', 'analytics-missing', 'analytics-duplicate'].includes(f.id) && !(f.id === 'analytics-missing' && trackingHits.length)) add({ ...f, page: url, dedupe: f.id });
+    } catch (e) { /* extra checks must never break the main scan */ }
     const perf = await page.evaluate(() => new Promise((res) => {
       let lcp = 0, cls = 0;
       try { new PerformanceObserver((l) => { for (const e of l.getEntries()) lcp = Math.max(lcp, e.startTime); }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch {}

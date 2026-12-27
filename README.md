@@ -8,6 +8,10 @@ It finds what makes an AI-built site lose customers or look unfinished:
 - **Forms that send nothing**: the form shows "Thanks, we'll be in touch" but the site has no code that sends data anywhere.
 - **Exposed secret keys**: Stripe, OpenAI, Anthropic, Resend, Supabase service_role and more, shipped to the browser.
 - **Builder leftovers**: default title, favicon, social image and X handle left by the builder, placeholder text, noindex, missing meta and sitemap.
+- **Consent and analytics**: trackers without a cookie banner, tracking that fires before consent (tested in a real browser, Google Consent Mode aware), Google Analytics installed twice, GTM without a dataLayer.
+- **Structured data**: invalid JSON-LD, missing fields Google requires per type, non ISO dates, FAQ schema that is not visible on the page.
+- **Images**: heavy files, JPG/PNG that should be WebP, images far larger than shown, no srcset, no lazy loading, a lazy hero image.
+- **Accessibility and markup**: keyboard traps and invisible focus (tested by pressing Tab), duplicate ids, render-blocking scripts, default Webflow form messages.
 - **Full scan only**: all pages in a real browser, mobile layout at 375px, broken links and buttons, accessibility (axe), speed.
 
 Every issue comes with a prompt you can paste into your builder. Read-only: nothing is ever submitted to the site, robots.txt is respected.

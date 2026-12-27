@@ -5,8 +5,9 @@ import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.
 import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask } from './patterns.mjs';
 import { parseRobots, makeCollector, trunc, UA_TOKEN } from './util.mjs';
 import { enrich } from './report.mjs';
+import { rawHtmlChecks, validateJsonLd } from './extra.mjs';
 
-export const QUICK_VERSION = '0.2.1';
+export const QUICK_VERSION = '0.3.0';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;
@@ -127,6 +128,20 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   const yr = new Date().getUTCFullYear();
   const cm = text.match(/(?:©|&copy;|copyright)\s*(\d{4})(?!\s*[-–]\s*\d)/i);
   if (cm && Number(cm[1]) < yr - 1) add({ id: 'copyright-stale', cat: 'trust', sev: 'low', title: `Footer says © ${cm[1]}`, detail: 'Makes the site look abandoned.' });
+
+  // consent, analytics, render-blocking, duplicate ids, default form messages, JSON-LD (raw HTML only)
+  const rc = rawHtmlChecks(html);
+  for (const f of rc.findings) add(f);
+  meta.trackers = rc.trackers; meta.cmp = rc.cmp;
+  if (rc.trackers.length && rc.cmp) add({ id: 'consent-check-full', cat: 'security', sev: 'info', title: `Consent banner (${rc.cmp}) and trackers (${rc.trackers.join(', ')}) found`, detail: 'Whether tracking waits for consent can only be tested in a browser: run the full scan (npx ai-site-check <url>).' });
+  const ldBlocks = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  if (ldBlocks.length) {
+    const v = validateJsonLd(ldBlocks, text.length > 500 ? text : ''); // SPA: no visible text without a browser, skip visibility checks
+    const by = {};
+    for (const i of v.issues) (by[i.id] ||= []).push(i);
+    for (const [id, list] of Object.entries(by)) add({ id, cat: 'seo', sev: list.some((i) => i.sev === 'high') ? 'high' : list[0].sev, title: id === 'jsonld-invalid' ? 'Structured data (JSON-LD) is broken' : id === 'jsonld-incomplete' ? 'Structured data is missing required fields' : list[0].msg.split('.')[0], detail: list.slice(0, 5).map((i) => i.msg).join(' ') });
+    meta.schemaTypes = v.types;
+  } else if (!isSpa) add({ id: 'jsonld-missing', cat: 'seo', sev: 'low', title: 'No structured data (JSON-LD)', detail: 'Search engines and AI assistants understand the page better with Organization, WebSite or Article markup. Generate it at misharin.dev/tools/schema-generator.' });
 
   // forms in raw HTML (non-SPA sites)
   const endpoints = new Set();
