@@ -1,6 +1,6 @@
 # ai-site-check
 
-Free launch check for websites built with **Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor**. CLI and MCP server.
+Free launch check for websites built with **Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor**. CLI and MCP server. **117 automated checks**, full list: https://misharin.dev/tools/checks
 
 It finds what makes an AI-built site lose customers or look unfinished:
 
