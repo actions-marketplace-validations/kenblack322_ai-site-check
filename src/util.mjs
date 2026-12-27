@@ -1,0 +1,95 @@
+// Shared helpers: polite fetch, robots.txt, finding factory.
+export const UA_TOKEN = 'AISiteQA-Prototype/0.1';
+export const UA = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 ${UA_TOKEN}`;
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function politeFetch(url, opts = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), opts.timeout ?? 15000);
+  try {
+    const res = await fetch(url, {
+      method: opts.method ?? 'GET',
+      redirect: opts.redirect ?? 'follow',
+      headers: { 'user-agent': UA, accept: opts.accept ?? '*/*' },
+      signal: ctrl.signal,
+    });
+    const body = opts.method === 'HEAD' ? '' : await res.text().catch(() => '');
+    return { ok: res.ok, status: res.status, url: res.url, headers: Object.fromEntries(res.headers), body };
+  } catch (e) {
+    return { ok: false, status: 0, error: String(e.message || e), url, headers: {}, body: '' };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// Minimal robots.txt parser: groups for "*" and our token, longest-match Allow/Disallow.
+export function parseRobots(text) {
+  const groups = [];
+  let cur = null;
+  let lastWasAgent = false;
+  for (const raw of (text || '').split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    if (!line) continue;
+    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    const val = m[2].trim();
+    if (key === 'user-agent') {
+      if (!lastWasAgent) { cur = { agents: [], rules: [], crawlDelay: null }; groups.push(cur); }
+      cur.agents.push(val.toLowerCase());
+      lastWasAgent = true;
+    } else {
+      lastWasAgent = false;
+      if (!cur) continue;
+      if (key === 'allow' || key === 'disallow') cur.rules.push({ allow: key === 'allow', path: val });
+      if (key === 'crawl-delay') cur.crawlDelay = parseFloat(val) || null;
+    }
+  }
+  const token = UA_TOKEN.split('/')[0].toLowerCase();
+  const mine = groups.filter((g) => g.agents.some((a) => a !== '*' && token.includes(a)));
+  const chosen = mine.length ? mine : groups.filter((g) => g.agents.includes('*'));
+  const rules = chosen.flatMap((g) => g.rules);
+  const crawlDelay = chosen.map((g) => g.crawlDelay).find((x) => x) ?? null;
+  const sitemaps = [...(text || '').matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)].map((x) => x[1]);
+  return {
+    crawlDelay,
+    sitemaps,
+    disallowsAll: rules.some((r) => !r.allow && r.path === '/') && !rules.some((r) => r.allow && r.path === '/'),
+    allowed(pathname) {
+      let best = null;
+      for (const r of rules) {
+        if (!r.path) continue; // "Disallow:" empty = allow all
+        const pat = r.path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+        const re = new RegExp('^' + (pat.endsWith('\\$') ? pat.slice(0, -2) + '$' : pat));
+        if (re.test(pathname) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+      }
+      return !best || best.allow;
+    },
+  };
+}
+
+export const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+
+export function makeCollector() {
+  const findings = [];
+  const seen = new Set();
+  return {
+    findings,
+    add(f) {
+      const key = f.dedupe ?? `${f.id}|${f.page ?? ''}|${f.title}`;
+      if (seen.has(key)) {
+        const ex = findings.find((x) => x._key === key);
+        if (ex && f.page && !ex.pages.includes(f.page)) ex.pages.push(f.page);
+        return;
+      }
+      seen.add(key);
+      findings.push({ ...f, _key: key, pages: f.page ? [f.page] : [] });
+    },
+  };
+}
+
+export const host = (u) => { try { return new URL(u).host; } catch { return ''; } };
+export const sameSite = (a, b) => host(a).replace(/^www\./, '') === host(b).replace(/^www\./, '');
+export const normPath = (u) => { try { const x = new URL(u); return x.origin + (x.pathname.replace(/\/+$/, '') || '/'); } catch { return u; } };
+export const trunc = (s, n = 140) => (s && s.length > n ? s.slice(0, n - 1) + '…' : s);

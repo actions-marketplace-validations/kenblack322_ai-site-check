@@ -1,0 +1,100 @@
+// Ready-to-paste fix prompts per finding, phrased for the builder the site was made with.
+const TOOL = (b) => (/lovable/i.test(b) ? 'Lovable' : /bolt/i.test(b) ? 'Bolt' : /v0|nextjs/i.test(b) ? 'v0' : /replit/i.test(b) ? 'Replit Agent' : /framer/i.test(b) ? 'Framer' : /webflow/i.test(b) ? 'Webflow' : 'your AI editor (Cursor, Lovable, Bolt)');
+const NOCODE = (b) => /framer|webflow/i.test(b);
+
+const T = {
+  'default-title': (f, b) => NOCODE(b) ? 'Open Site settings, SEO, and set a real site title and per-page titles (50 to 60 characters, brand at the end).' : 'Replace the default <title> in index.html with "<Brand> | <what you do in 5 words>". Then add a per-page title for every route (use react-helmet-async or the router\'s head API). Keep each under 60 characters.',
+  'default-description': (f, b) => NOCODE(b) ? 'In page settings write a meta description for every page, 140 to 160 characters, saying what the page offers and to whom.' : 'Replace the default meta description in index.html with a real one (140 to 160 characters). Add a unique description per route.',
+  'default-ogImage': (f, b) => NOCODE(b) ? 'Upload a 1200x630 social image with your logo and headline in Site settings, Open Graph image.' : 'Create a 1200x630 social preview image with my logo and headline, save it as public/og.png, and set og:image and twitter:image in index.html to the ABSOLUTE URL https://<my-domain>/og.png. Remove any lovable.dev or builder og image URLs.',
+  'default-author': () => 'In index.html change <meta name="author"> to my company name, and remove twitter:site if it points to the builder\'s account.',
+  'default-twitterSite': () => 'Remove or replace the twitter:site meta tag that points to the builder\'s X account with my own handle.',
+  'default-favicon': () => 'Replace the template favicon (vite.svg / placeholder) with my logo: add favicon.ico, a 32x32 PNG and a 180x180 apple-touch-icon in public/, and update the <link rel="icon"> tags.',
+  'builder-badge': (f, b) => `Hide the "${TOOL(b)}" badge in project settings (on Lovable: Project settings, Hide badge, needs a paid plan).`,
+  'title-slug': (f) => `Replace the page title "${f.title.match(/"(.+)"/)?.[1] ?? ''}" with my brand name and what the page offers, for example "<Brand> | <benefit in 5 words>", in index.html and in every route.`,
+  'backend-offline': () => 'URGENT. My Supabase project is unreachable (paused or deleted). Steps: 1) open supabase.com dashboard and restore or unpause the project; 2) if it was deleted, create a new project, run the migrations from the repo, and update VITE_SUPABASE_URL and the anon key; 3) add a visible error state so users see "something went wrong" instead of a silent failure.',
+  'api-unreachable': (f) => `${f.title}. Check if the service still exists and the URL is right, update it, and show a friendly error state when it fails.`,
+  'meta-security-headers': () => 'Remove Content-Security-Policy frame-ancestors and X-Frame-Options from <meta> tags (they do nothing there). If hosting allows, set them as real HTTP headers (Netlify _headers, Vercel vercel.json headers).',
+  'title-missing': () => 'Add a unique <title> for this page.',
+  'description-missing': () => 'Add a unique meta description (140 to 160 characters) for each route.',
+  'og-missing': (f, b) => NOCODE(b) ? 'Set Open Graph title, description and image in page settings.' : 'Add og:title, og:description, og:image (absolute URL, 1200x630), og:url and twitter:card=summary_large_image meta tags for every route.',
+  'og-image-relative': () => 'Make og:image an absolute URL (https://<domain>/og.png). Relative paths are ignored by Facebook, LinkedIn and Slack.',
+  'viewport-missing': () => 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to the <head>.',
+  'lang-missing': () => 'Set <html lang="en"> (or the site language) in index.html.',
+  'favicon-missing': () => 'Add a favicon and apple-touch-icon.',
+  'h1-missing': () => 'Make the main headline of this page an <h1> (exactly one per page). Keep the visual style.',
+  'h1-multiple': () => 'Keep exactly one <h1> per page. Turn the other H1 headings into <h2> without changing how they look.',
+  noindex: () => 'Remove the noindex robots meta tag from production pages.',
+  'canonical-foreign': () => 'Set the canonical URL of every page to my custom domain (https://<my-domain>/<path>), not the builder subdomain. Also update og:url and sitemap.xml.',
+  'spa-empty-html': (f, b) => /lovable/i.test(b) ? 'Optional: Lovable already serves a pre-rendered version to Google and AI crawlers. If link previews and other tools matter to you, ask Lovable: "Add prerendering for all public routes so the served HTML contains the page text, title and meta tags."' : 'Add server-side rendering or static prerendering for all public routes so the served HTML contains the text, title and meta tags (Next.js SSG, vite-plugin-ssr / vike, or a prerender step at build time).',
+  'spa-shared-meta': (f, b) => 'Per-page titles are set only after JavaScript runs. Prerender each public route at build time (or move to SSR) so each URL serves its own <title>, description and og: tags in the raw HTML. Verify with: curl -s https://<domain>/<route> | grep -i "<title"',
+  'title-duplicate': () => 'Give every page a unique title that says what that page is about.',
+  'description-duplicate': () => 'Write a unique meta description per page.',
+  placeholder: (f) => `Find and replace placeholder content on the site: ${f.title}. Text found: ${f.detail}. Replace with my real details (ask me for them if you don't have them). Do not invent addresses, phone numbers or emails.`,
+  'copyright-stale': () => 'In the footer render the copyright year dynamically: © {new Date().getFullYear()} <Company>.',
+  'dead-hash-links': (f) => `These links have href="#" and go nowhere: ${f.detail}. Point each to its real page or section, or remove it. List any you can't resolve and ask me.`,
+  'social-placeholder': (f) => `Social icons link to platform homepages (${f.detail}). Replace with my real profile URLs, or remove icons for networks I don't use. Ask me for the URLs.`,
+  'mailto-malformed': () => 'Fix the email link to mailto:<real address>.',
+  'fake-testimonials': () => 'The testimonials section contains invented reviews. Remove it until I have real customer quotes, OR replace it with a section that uses only real quotes I provide (name, role, company, photo with permission). Never generate fictional testimonials.',
+  'borrowed-logos': () => 'Remove the "Trusted by" logo strip with big-brand logos unless they are real customers. Replace with real customer logos I provide, or with a metric I can prove.',
+  'img-broken': () => 'Fix or remove broken images listed in the report. Check the file paths and that the files exist in public/ or storage.',
+  'img-placeholder': () => 'Replace placeholder images (placeholder.svg, placehold.co, picsum) with real images. Ask me for them, or use clearly licensed photos.',
+  'img-alt-missing': () => 'Add descriptive alt text to every meaningful image and alt="" to decorative ones.',
+  'mobile-hscroll': (f) => `On a 375px wide phone the page scrolls sideways. Elements wider than the screen: ${(f.evidence || []).join(', ')}. Fix with max-width: 100%, flex-wrap, overflow-wrap: anywhere on long words, and remove fixed widths. Test at 375px.`,
+  'mobile-tap-targets': () => 'Make all buttons and links at least 44x44px touch area on mobile (padding, not font size). WCAG 2.2 minimum is 24x24px.',
+  'mobile-small-text': () => 'Set minimum body text to 16px and small text to 12px or more on mobile.',
+  'slow-lcp': () => 'Speed up the hero: serve the hero image as WebP/AVIF under 200 KB with width/height set and fetchpriority="high", preload the main font, lazy-load images below the fold, and defer non-critical scripts.',
+  cls: () => 'Stop layout jumps: set width and height on all images and embeds, reserve space for banners and dynamic content, and use font-display: swap with a size-matched fallback.',
+  'heavy-js': () => 'Reduce JavaScript: lazy-load routes with React.lazy, remove unused libraries, and import icons individually.',
+  'console-errors': (f) => `Fix these console errors: ${(f.evidence || []).join(' | ')}`,
+  'mixed-content': () => 'Load all images, scripts and styles over https.',
+  'failed-requests': (f) => `These files fail to load: ${(f.evidence || []).join(', ')}. Fix the paths or remove the references.`,
+  'robots-missing': () => 'Add public/robots.txt with "User-agent: *", "Allow: /" and "Sitemap: https://<domain>/sitemap.xml".',
+  'robots-disallow-all': () => 'robots.txt blocks everything. Change it to allow crawling on production.',
+  'sitemap-missing': () => 'Generate public/sitemap.xml listing every public route with my custom domain, and reference it in robots.txt. Regenerate it on each build.',
+  'sitemap-foreign-host': () => 'Regenerate sitemap.xml so every URL uses my custom domain.',
+  'sitemap-placeholder-host': () => 'sitemap.xml contains placeholder/localhost URLs. Regenerate it with my real domain.',
+  'soft-404-home': () => 'Add a catch-all route that renders a real "Page not found" page with a link home, instead of showing the homepage for unknown URLs.',
+  'soft-404': () => 'Make unknown URLs return HTTP 404 (host rule or SSR). If not possible, add <meta name="robots" content="noindex"> to the NotFound page.',
+  'no-404-page': () => 'Add a NotFound page for unknown routes.',
+  'link-broken-internal': (f) => `${f.title}. ${f.detail}. Either create that page or change the link to an existing one.`,
+  'link-broken-external': (f) => `${f.title}. Update or remove the link.`,
+  'form-fake-success': (f, b) => /lovable/i.test(b) ? `The form "${f.title.match(/"(.+?)"/)?.[1] ?? ''}" shows a success toast but never sends data. Connect it: store submissions in a Supabase table (with RLS: anon can insert only, never select) and send me an email notification via a Supabase Edge Function using Resend. Show the success message only after the insert succeeds, and an error message if it fails.` : 'Connect this form to a real backend (database insert, Formspree, or an email API called from a server function, never with a secret key in the browser). Show success only after the request succeeds.',
+  'form-dead-backend': (f, b) => 'URGENT. My form posts to a Supabase project that no longer exists. Restore or unpause the project in the Supabase dashboard (free projects pause after 7 days of low activity), or connect a new project and update the Supabase URL and anon key. Then show an error message to the user if saving fails.',
+  'form-dead': () => 'This form does nothing on submit. Wire the submit handler to a backend (database or email via a server function), add loading, success and error states, and validate required fields.',
+  'form-mailto': () => 'Replace the mailto: form action with a real submission (database or email API from a server function).',
+  'secret-supabase-service-role': () => 'URGENT. The Supabase service_role key is in the browser bundle. 1) In Supabase dashboard rotate the JWT secret / service_role key now. 2) Remove it from all frontend code and .env files prefixed with VITE_ or NEXT_PUBLIC_. 3) Move any code that needed it into a Supabase Edge Function. 4) Check database logs for unknown access.',
+  'secret-supabase-secret': () => 'URGENT. A Supabase secret key (sb_secret_) is in the browser. Revoke it in the Supabase dashboard, remove it from frontend code, move privileged calls into an Edge Function.',
+  'secret-stripe-secret': () => 'URGENT. Your Stripe secret key is public. Roll it in the Stripe dashboard now, then move all Stripe server calls into a backend function. The browser may only use pk_live.',
+  'secret-openai-key': () => 'URGENT. Your OpenAI key is in the browser: anyone can spend your credits. Revoke it at platform.openai.com, then call OpenAI from a Supabase Edge Function or server route that holds the key as a secret.',
+  'secret-anthropic-key': () => 'URGENT. Revoke the Anthropic key in the console and move the calls to a server function with the key stored as a secret.',
+  'secret-openrouter-key': () => 'URGENT. Revoke the OpenRouter key and proxy calls through a server function.',
+  'secret-github-token': () => 'URGENT. Revoke the GitHub token in GitHub settings now and remove it from the code.',
+  'secret-resend-key': () => 'URGENT. Revoke the Resend key, then send email only from a server function.',
+  'secret-sendgrid-key': () => 'URGENT. Revoke the SendGrid key, then send email only from a server function.',
+  'secret-google-key': () => 'Restrict this Google API key in Google Cloud Console (HTTP referrer = your domain, only the APIs you need). If it is used for Gemini, move calls to a server function: referrer restrictions do not protect a generative API key.',
+  'secret-source-maps': () => 'Disable production source maps (vite.config: build.sourcemap = false) unless you want your source public.',
+  'secret-aws-key': () => 'Deactivate the AWS access key in IAM now and use server-side credentials.',
+  'secret-groq-key': () => 'Revoke the Groq key and move calls to a server function.',
+  'secret-elevenlabs-key': () => 'Revoke the ElevenLabs key and move calls to a server function.',
+  'secret-mapbox-secret': () => 'Revoke the Mapbox secret token, use a public pk. token restricted to your domain.',
+  'supabase-detected': () => 'Ask the builder: "Run a security review of all Supabase tables. Confirm Row Level Security is enabled on every table and that no policy allows anon SELECT on tables with personal data." On Lovable use Security, Run deep scan.',
+};
+
+export function fixPrompt(f, builder) {
+  const key = f.id.startsWith('axe-') ? 'axe' : f.id;
+  if (key === 'axe') return `Fix this accessibility issue across the site: ${f.title}. Example element: ${(f.evidence || [])[0] ?? ''}`;
+  const fn = T[key];
+  return fn ? fn(f, builder) : null;
+}
+
+export function fixPack(findings, builder) {
+  const tool = TOOL(builder);
+  const items = findings.filter((f) => f.sev !== 'pass' && f.sev !== 'info' && f.fix).sort((a, b) => sevRank(a.sev) - sevRank(b.sev));
+  const lines = [
+    `You are fixing launch issues on my website, found by an automated QA scan. Work through the list in order. Make minimal, focused changes. Do not invent business details (names, phone numbers, addresses, reviews): if something real is needed, list it at the end as a question for me. After the changes, summarise what you changed per item.`,
+    '',
+  ];
+  items.forEach((f, i) => lines.push(`${i + 1}. [${f.sev.toUpperCase()}] ${f.title}${f.pages?.length ? ` (pages: ${f.pages.slice(0, 3).map((p) => new URL(p).pathname).join(', ')})` : ''}\n   ${f.fix}`));
+  return { tool, text: lines.join('\n') };
+}
+const sevRank = (s) => ({ critical: 0, high: 1, medium: 2, low: 3 })[s] ?? 9;

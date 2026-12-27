@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "dev.misharin/ai-site-check",
+  "title": "AI Site Check",
+  "description": "Free launch check for Lovable, Bolt, v0 and Webflow sites: dead backend, fake forms, exposed keys.",
+  "version": "0.2.0",
+  "websiteUrl": "https://misharin.dev/tools/site-check",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://misharin.dev/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "ai-site-check",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

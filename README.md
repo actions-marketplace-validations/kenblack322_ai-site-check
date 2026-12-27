@@ -1,0 +1,56 @@
+# ai-site-check
+
+Free launch check for websites built with **Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor**. CLI and MCP server.
+
+It finds what makes an AI-built site lose customers or look unfinished:
+
+- **Backend offline**: the Supabase project behind the site is paused or deleted, so sign-ups and forms fail while the site still opens.
+- **Forms that send nothing**: the form shows "Thanks, we'll be in touch" but the site has no code that sends data anywhere.
+- **Exposed secret keys**: Stripe, OpenAI, Anthropic, Resend, Supabase service_role and more, shipped to the browser.
+- **Builder leftovers**: default title, favicon, social image, `@lovable_dev`, placeholder text, noindex, missing meta and sitemap.
+- **Full scan only**: all pages in a real browser, mobile layout at 375px, broken links and buttons, accessibility (axe), speed.
+
+Every issue comes with a prompt you can paste into your builder. Read-only: nothing is ever submitted to the site, robots.txt is respected.
+
+## Use
+
+```bash
+npx ai-site-check yoursite.com            # full browser scan, HTML report saved locally
+npx ai-site-check yoursite.com --quick    # quick check, no browser
+npx ai-site-check yoursite.com --json
+```
+
+The full scan needs a headless browser once: `npx playwright install chromium-headless-shell`. Without it you get the quick check.
+
+## MCP
+
+Remote, no install (Claude Code):
+
+```bash
+claude mcp add --transport http site-check https://misharin.dev/mcp
+```
+
+Local (Claude Code, Cursor, Claude Desktop):
+
+```json
+{ "mcpServers": { "site-check": { "command": "npx", "args": ["-y", "ai-site-check", "mcp"] } } }
+```
+
+Tools: `check_site` (quick) and `scan_site_full` (browser, local only).
+
+## Online
+
+- Web: https://misharin.dev/tools/site-check
+- Plain text for AI assistants: https://misharin.dev/check/yoursite.com
+
+MIT. Made by [Iurii Misharin](https://misharin.dev/).
+
+## Development
+
+```bash
+npm install
+npx playwright install chromium-headless-shell
+npm test   # quick check + full scanner against local fixture sites
+```
+
+Active form tests run only against the local fixture (`fixture/server.mjs`); on real sites the scanner is passive and never submits forms.
