@@ -48,7 +48,8 @@ async function check(url, { quick = false, pages } = {}) {
   return { r, text: (quick ? '' : NO_BROWSER + '\n\n') + toAiText(r) };
 }
 
-if (args[0] === 'mcp') {
+// MCP clients and registries (Glama, Smithery) start the binary with stdin as a pipe and no arguments
+if (args[0] === 'mcp' || (!args.length && !process.stdin.isTTY)) {
   const handle = makeMcpHandler({
     name: 'ai-site-check',
     version: QUICK_VERSION,

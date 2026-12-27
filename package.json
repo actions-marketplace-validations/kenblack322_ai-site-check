@@ -39,7 +39,8 @@
   "homepage": "https://misharin.dev/tools/site-check",
   "license": "MIT",
   "scripts": {
-    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/fixture.test.mjs"
+    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/fixture.test.mjs",
+    "build": "echo \"No build step needed\""
   },
   "dependencies": {
     "@axe-core/playwright": "^4.10.0",
