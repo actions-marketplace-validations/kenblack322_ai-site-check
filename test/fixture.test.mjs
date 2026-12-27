@@ -1,6 +1,8 @@
 // Regression test on local fixtures. Run: node test/fixture.test.mjs
 // Starts 3 fixture servers, scans them, asserts expected findings and that nothing forbidden happened.
 import { spawn } from 'node:child_process';
+import { existsSync as hasFile } from 'node:fs';
+const LOVABLE_FAV = hasFile(new URL('../../runs/lov_fav.ico', import.meta.url));
 import { readFileSync, existsSync, rmSync } from 'node:fs';
 import { scanSite } from '../src/scan.mjs';
 
@@ -14,7 +16,7 @@ const ids = (r) => new Set(r.findings.map((f) => f.id));
 try {
   const full = await scanSite('http://localhost:4410/', { maxPages: 7 });
   const f = ids(full);
-  for (const id of ['form-fake-success', 'form-dead', 'form-dead-backend', 'form-mailto', 'form-ok', 'default-title', 'default-ogImage', 'default-favicon', 'default-siteName', 'fake-testimonials', 'borrowed-logos', 'social-placeholder', 'dead-hash-links', 'link-broken-internal', 'copyright-stale', 'spa-empty-html', 'form-auth-skipped']) ok(f.has(id), `full: finds ${id}`);
+  for (const id of ['form-fake-success', 'form-dead', 'form-dead-backend', 'form-mailto', 'form-ok', 'default-title', 'default-ogImage', ...(LOVABLE_FAV ? ['default-favicon'] : []), 'default-siteName', 'fake-testimonials', 'borrowed-logos', 'social-placeholder', 'dead-hash-links', 'link-broken-internal', 'copyright-stale', 'spa-empty-html', 'form-auth-skipped']) ok(f.has(id), `full: finds ${id}`);
   ok(full.findings.filter((x) => x.id === 'dead-hash-links').length === 1, 'full: dead-hash-links reported once per site');
   ok(full.findings.some((x) => x.id === 'form-ok' && /Request booking/.test(x.title)), 'full: Radix booking form filled and delivered');
   const leads = existsSync(LEADS) ? JSON.parse(readFileSync(LEADS, 'utf8')) : [];

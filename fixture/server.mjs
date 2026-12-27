@@ -9,7 +9,10 @@ const VARIANT = process.argv[3] || 'full';
 const DATA = new URL('./data', import.meta.url).pathname;
 mkdirSync(DATA, { recursive: true });
 const LEADS = `${DATA}/leads.json`;
-const FAV = readFileSync(new URL('../../runs/lov_fav.ico', import.meta.url));
+// The real Lovable favicon is not redistributed; put a copy at ../../runs/lov_fav.ico to test fingerprinting.
+const FAV_PATH = new URL('../../runs/lov_fav.ico', import.meta.url);
+export const HAS_LOVABLE_FAV = existsSync(FAV_PATH);
+const FAV = HAS_LOVABLE_FAV ? readFileSync(FAV_PATH) : Buffer.from('AAABAAEAAQEAAAEAIAAwAAAAFgAAACgAAAABAAAAAgAAAAEAIAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAA==', 'base64');
 
 const shell = (title, desc) => `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title}</title><meta name="description" content="${desc}"><meta name="author" content="Lovable">
