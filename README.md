@@ -7,7 +7,7 @@ It finds what makes an AI-built site lose customers or look unfinished:
 - **Backend offline**: the Supabase project behind the site is paused or deleted, so sign-ups and forms fail while the site still opens.
 - **Forms that send nothing**: the form shows "Thanks, we'll be in touch" but the site has no code that sends data anywhere.
 - **Exposed secret keys**: Stripe, OpenAI, Anthropic, Resend, Supabase service_role and more, shipped to the browser.
-- **Builder leftovers**: default title, favicon, social image, `@lovable_dev`, placeholder text, noindex, missing meta and sitemap.
+- **Builder leftovers**: default title, favicon, social image and X handle left by the builder, placeholder text, noindex, missing meta and sitemap.
 - **Full scan only**: all pages in a real browser, mobile layout at 375px, broken links and buttons, accessibility (axe), speed.
 
 Every issue comes with a prompt you can paste into your builder. Read-only: nothing is ever submitted to the site, robots.txt is respected.
