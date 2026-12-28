@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "ai-site-check": { "type": "http", "url": "https://misharin.dev/mcp" }
+  }
+}
