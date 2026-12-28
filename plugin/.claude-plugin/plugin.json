@@ -1,6 +1,6 @@
 {
   "name": "site-check",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Check any website before launch with 127 automated checks and fix the issues in your code. Free, read-only, no API key.",
   "author": {
     "name": "Iurii Misharin",

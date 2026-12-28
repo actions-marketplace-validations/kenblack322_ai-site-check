@@ -1,6 +1,6 @@
 {
   "name": "ai-site-check",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Free launch check for websites built with Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor. CLI and MCP server. Finds dead backends, fake forms, exposed keys, builder defaults.",
   "type": "module",
   "bin": {
@@ -11,6 +11,7 @@
     "src/quick.mjs",
     "src/extra.mjs",
     "src/mcp-core.mjs",
+    "src/remote-tools.json",
     "src/scan.mjs",
     "src/report.mjs",
     "src/fixes.mjs",
@@ -39,7 +40,7 @@
   "homepage": "https://misharin.dev/tools/site-check",
   "license": "MIT",
   "scripts": {
-    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/fixture.test.mjs",
+    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/fixture.test.mjs && node test/mcp-local.test.mjs",
     "build": "echo \"No build step needed\""
   },
   "dependencies": {

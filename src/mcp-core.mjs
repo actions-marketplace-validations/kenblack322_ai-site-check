@@ -51,3 +51,34 @@ const TOOL_TITLES = {
   llms_full: 'llms-full.txt generator', scan_site_full: 'Full browser scan of a website',
 };
 export const CHECK_TOOL_DESCRIPTION = 'Runs a free launch check of a whole public website (list of checks at https://misharin.dev/tools/checks), especially sites built with AI builders (Lovable, Bolt, v0, Replit, Framer AI, Webflow AI, Cursor). Finds what makes a site look unfinished: backend (Supabase) offline, forms that show "sent" but send nothing, secret API keys exposed in public code, builder default title, placeholder text, noindex, missing meta and sitemap, consent and analytics problems, invalid JSON-LD, render-blocking scripts. Returns an overall score from 0 to 100 and a list of issues, each with severity and a ready-to-paste fix prompt for the builder. Passive and read-only: nothing is submitted to the site. Use this for a broad overview of a whole site; for one page meta use check_meta, for the sitemap use check_sitemap, for AI bot access per bot use ai_crawlers, for llms.txt validation use llms_txt, and for the Supabase backend only use supabase_status instead.';
+
+// Forward a tools/call to the hosted server (Streamable HTTP POST, JSON or SSE reply). Returns the result text.
+export const REMOTE_MCP_URL = 'https://misharin.dev/mcp';
+export async function forwardToRemote(name, args, { version = '0', url = REMOTE_MCP_URL, timeoutMs = 60000 } = {}) {
+  let res, raw;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'user-agent': `ai-site-check-cli/${version}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args || {} } }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    raw = await res.text();
+  } catch (e) {
+    if (e?.name === 'TimeoutError' || e?.name === 'AbortError') throw new Error(`The hosted server ${url} did not answer within ${Math.round(timeoutMs / 1000)} seconds. Try again later.`);
+    throw new Error(`This tool runs on the hosted server ${url} and needs internet access (${e?.cause?.code || e?.message || 'network error'}).`);
+  }
+  let body;
+  try {
+    if ((res.headers.get('content-type') || '').includes('text/event-stream')) {
+      const msgs = raw.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).filter(Boolean).map((l) => JSON.parse(l));
+      body = msgs.find((m) => m.id === 1 && (m.result || m.error)) || msgs.pop();
+    } else body = JSON.parse(raw);
+  } catch {
+    throw new Error(`Unexpected reply from the hosted server ${url} (HTTP ${res.status}).`);
+  }
+  if (body?.error) throw new Error(body.error.message || 'Hosted server error');
+  const text = (body?.result?.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+  if (body?.result?.isError) throw new Error(text || 'Hosted server returned an error');
+  return text;
+}

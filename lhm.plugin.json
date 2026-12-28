@@ -1,7 +1,7 @@
 {
   "identifier": "kenblack322-ai-site-check",
   "name": "AI Site Check",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Free launch check for any website: dead backends, forms that send nothing, exposed keys, AI crawler access, llms.txt, sitemap and Webflow limits. 12 read-only tools, no sign-in.",
   "author": "Iurii Misharin",
   "authorUrl": "https://misharin.dev",

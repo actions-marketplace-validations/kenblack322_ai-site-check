@@ -1,6 +1,6 @@
 {
   "name": "ai-site-check",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "mcpServers": {
     "ai-site-check": {
       "httpUrl": "https://misharin.dev/mcp"

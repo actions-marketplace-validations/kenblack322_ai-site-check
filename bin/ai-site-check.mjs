@@ -9,7 +9,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { quickCheck, toAiText, QUICK_VERSION } from '../src/quick.mjs';
-import { makeMcpHandler, CHECK_TOOL_DESCRIPTION } from '../src/mcp-core.mjs';
+import { readFileSync } from 'node:fs';
+import { makeMcpHandler, forwardToRemote } from '../src/mcp-core.mjs';
+
+const REMOTE_TOOLS = JSON.parse(readFileSync(new URL('../src/remote-tools.json', import.meta.url), 'utf8'));
 
 const args = process.argv.slice(2);
 
@@ -54,10 +57,15 @@ if (args[0] === 'mcp' || (!args.length && !process.stdin.isTTY)) {
     name: 'ai-site-check',
     title: 'AI Site Check',
     version: QUICK_VERSION,
-    instructions: 'Use check_site for a fast check of any public website. Use scan_site_full for a deeper browser scan (several pages, mobile layout, links, accessibility). Both are free, run locally and never submit forms.',
+    instructions: 'Use check_site for a fast check of any public website. Use scan_site_full for a deeper browser scan (several pages, mobile layout, links, accessibility). The other tools (check_meta, ai_crawlers, llms_txt, check_sitemap, generate_schema, webflow_limits and more) are forwarded to the free hosted server https://misharin.dev/mcp. Everything is free and never submits forms.',
     tools: [
-      { name: 'check_site', title: 'Quick website launch check', description: CHECK_TOOL_DESCRIPTION, inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Public website URL or domain' } }, required: ['url'] }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }, run: async ({ url }) => toAiText(await quickCheck(String(url))) },
-      { name: 'scan_site_full', title: 'Full browser scan of a website', description: 'Deeper free scan in a local headless browser: up to 10 pages, rendered content, mobile layout at 375px, broken internal and external links, buttons that 404, accessibility (axe), speed, placeholder text, fake testimonials, forms (markup only, never submitted), backend liveness and exposed keys. Takes 30 to 120 seconds. Returns issues with fix prompts for the builder.', inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Public website URL' }, pages: { type: 'number', description: 'Max pages to scan, 1 to 10, default 5' } }, required: ['url'] }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }, run: async ({ url, pages = 5 }) => (await check(String(url), { pages: Math.min(10, Math.max(1, Number(pages) || 5)) })).text },
+      ...REMOTE_TOOLS.map((t) => ({
+        ...t,
+        run: t.name === 'check_site'
+          ? async ({ url }) => toAiText(await quickCheck(String(url)))
+          : (args) => forwardToRemote(t.name, args, { version: QUICK_VERSION }),
+      })),
+      { name: 'scan_site_full', title: 'Full browser scan of a website', description: 'Deeper free scan in a local headless browser: up to 10 pages, rendered content, mobile layout at 375px, broken internal and external links, buttons that 404, accessibility (axe), speed, placeholder text, fake testimonials, forms (markup only, never submitted), backend liveness and exposed keys. Takes 30 to 120 seconds. Returns issues with fix prompts for the builder.', inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Public website URL' }, pages: { type: 'number', description: 'Max pages to scan, 1 to 10, default 5' } }, required: ['url'] }, annotations: { title: 'Full browser scan of a website', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }, run: async ({ url, pages = 5 }) => (await check(String(url), { pages: Math.min(10, Math.max(1, Number(pages) || 5)) })).text },
     ],
   });
   const rl = createInterface({ input: process.stdin });
