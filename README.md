@@ -1,10 +1,26 @@
 # ai-site-check
 
-[![Glama](https://glama.ai/mcp/servers/kenblack322/ai-site-check/badges/score.svg)](https://glama.ai/mcp/servers/kenblack322/ai-site-check) [![mcptry](https://mcptry.com/badge/dev.misharin/ai-site-check)](https://mcptry.com/servers/dev.misharin/ai-site-check) [![npm](https://img.shields.io/npm/v/ai-site-check)](https://www.npmjs.com/package/ai-site-check)
+**Free launch check for sites built with Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor. Finds the dead backend, the form that sends nothing and the leaked API key before your customers do.**
 
-Free launch check for websites built with **Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor**. CLI and MCP server. **127 automated checks**, full list: https://misharin.dev/tools/checks
+[![npm](https://img.shields.io/npm/v/ai-site-check)](https://www.npmjs.com/package/ai-site-check) [![license: MIT](https://img.shields.io/npm/l/ai-site-check)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/kenblack322/ai-site-check?style=flat)](https://github.com/kenblack322/ai-site-check/stargazers) [![Glama](https://glama.ai/mcp/servers/kenblack322/ai-site-check/badges/score.svg)](https://glama.ai/mcp/servers/kenblack322/ai-site-check) [![mcptry](https://mcptry.com/badge/dev.misharin/ai-site-check)](https://mcptry.com/servers/dev.misharin/ai-site-check)
 
-It finds what makes an AI-built site lose customers or look unfinished:
+![ai-site-check quick check on a test site with planted problems](docs/demo.gif)
+
+CLI and MCP server. Full list of automated checks: https://misharin.dev/tools/checks
+
+## Install
+
+| Where | Command |
+| --- | --- |
+| CLI (npx) | `npx ai-site-check yoursite.com` |
+| Claude Code plugin | `/plugin install site-check --marketplace kenblack322/ai-site-check` |
+| Claude Code MCP (local) | `claude mcp add site-check -- npx -y ai-site-check mcp` |
+| Remote MCP, no install | `https://misharin.dev/mcp` |
+| Web, nothing to install | https://misharin.dev/tools/site-check |
+
+## What it finds
+
+What makes an AI-built site lose customers or look unfinished:
 
 - **Backend offline**: the Supabase project behind the site is paused or deleted, so sign-ups and forms fail while the site still opens.
 - **Forms that send nothing**: the form shows "Thanks, we'll be in touch" but the site has no code that sends data anywhere.
@@ -63,6 +79,12 @@ Tools: `check_site` (quick) and `scan_site_full` (browser, local only).
 
 - Web: https://misharin.dev/tools/site-check
 - Plain text for AI assistants: https://misharin.dev/check/yoursite.com
+
+## Privacy
+
+Runs on your machine. The scan is passive: it loads public pages like a visitor, respects robots.txt and never submits forms.
+
+If it saved you a bad launch, a star helps others find it.
 
 MIT. Made by [Iurii Misharin](https://misharin.dev/).
 

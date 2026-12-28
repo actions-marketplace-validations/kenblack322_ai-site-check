@@ -83,6 +83,8 @@ Online:       https://misharin.dev/check/<domain>`);
   }
   const i = args.indexOf('--pages');
   const { r, text } = await check(url, { quick: args.includes('--quick'), pages: i >= 0 ? Number(args[i + 1]) : 5 });
-  console.log(args.includes('--json') ? JSON.stringify(r, null, 2) : text);
+  const asJson = args.includes('--json');
+  console.log(asJson ? JSON.stringify(r, null, 2) : text);
+  if (!asJson && !r?.error) console.log('\nUseful? A star helps others find it: https://github.com/kenblack322/ai-site-check');
   process.exit(r?.error ? 1 : 0);
 }

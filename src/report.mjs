@@ -68,6 +68,7 @@ ${passes.length ? `<h2>Working</h2><ul class="ok">${passes.map((f) => `<li>${esc
 ${infos.length ? `<h2>Good to know</h2>${infos.map(card).join('')}` : ''}
 ${free ? '' : `<h2>Fix everything in one go</h2><p class="mut">Paste into ${esc(r.pack.tool)}. It goes through the list in order and asks you for real details it should not invent.</p><pre>${esc(r.pack.text)}</pre>`}
 <p class="mut">Passive scan: we loaded ${r.meta.pages.length} public pages like a visitor, respected robots.txt and sent nothing through your forms (every submit was intercepted).</p>
+<p class="mut" style="font-size:12px">Useful? <a href="https://github.com/kenblack322/ai-site-check">A star on GitHub</a> helps others find it.</p>
 </main></body></html>`;
 }
 

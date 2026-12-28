@@ -3,7 +3,7 @@
   "name": "dev.misharin/ai-site-check",
   "title": "AI Site Check",
   "description": "Free launch check for Lovable, Bolt, v0 and Webflow sites: dead backend, fake forms, exposed keys.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "websiteUrl": "https://misharin.dev/tools/site-check",
   "remotes": [
     {
@@ -15,7 +15,7 @@
     {
       "registryType": "npm",
       "identifier": "ai-site-check",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "transport": {
         "type": "stdio"
       },
