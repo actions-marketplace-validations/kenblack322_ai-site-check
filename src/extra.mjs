@@ -222,9 +222,9 @@ export function robotsDecision(txt, agent, path = '/') {
   let cur = null, lastAgent = false;
   for (const raw of String(txt || '').replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
-    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
-    if (!m) continue;
-    const k = m[1].toLowerCase(), v = m[2].trim();
+    const ci = line.indexOf(':');
+    if (ci < 1 || !/^[a-z-]+$/i.test(line.slice(0, ci).trim())) continue;
+    const k = line.slice(0, ci).trim().toLowerCase(), v = line.slice(ci + 1).trim();
     if (k === 'user-agent') { if (!lastAgent) { cur = { agents: [], rules: [] }; groups.push(cur); } cur.agents.push(v.toLowerCase()); lastAgent = true; }
     else { lastAgent = false; if (cur && (k === 'allow' || k === 'disallow')) cur.rules.push({ allow: k === 'allow', path: v }); }
   }
@@ -260,15 +260,23 @@ export function aiVisibility({ html = '', text = '', robotsTxt = null, llmsTxt =
     const l = llmsTxt.trim();
     const probs = [];
     if (!/^# \S/m.test(l)) probs.push('no H1 title');
-    if (!/\]\([^)]+\)|https?:\/\/\S+/.test(l)) probs.push('no links');
+    if (!/\]\([^)]{1,500}\)|https?:\/\/\S/.test(l)) probs.push('no links');
     if (/<html|<!doctype/i.test(l.slice(0, 300))) probs.length = 0, probs.push('serves an HTML page instead of Markdown');
     if (probs.length) out.push({ id: 'llms-txt-malformed', cat: 'seo', sev: 'low', title: `llms.txt is incomplete (${probs.join(', ')})`, detail: 'Expected format: "# Site name", a "> one-line summary", then "## Sections" with [title](url): description links.' });
   }
   // hidden instructions for AI (prompt injection)
-  const hiddenBlocks = [...html.matchAll(/<([a-z]+)\b[^>]*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|\shidden[\s>=]|aria-hidden=["']true)[^>]*>([\s\S]{0,2000}?)<\/\1>/gi)].map((m) => m[2]);
+  const HIDDEN_ATTR = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|\shidden(?:[\s=]|$)|aria-hidden=["']true/i;
+  const hiddenBlocks = [];
+  for (const m of html.matchAll(/<([a-z][a-z0-9]*)\b([^<>]{0,1000})>/gi)) {
+    if (!HIDDEN_ATTR.test(m[2])) continue;
+    const from = m.index + m[0].length;
+    const chunk = html.slice(from, from + 2000 + m[1].length + 3);
+    const c = new RegExp(`</${m[1]}>`, 'i').exec(chunk);
+    if (c && c.index <= 2000) hiddenBlocks.push(chunk.slice(0, c.index));
+  }
   const comments = [...html.matchAll(/<!--([\s\S]{0,2000}?)-->/g)].map((m) => m[1]);
   const visibleHit = text.match(INJECTION);
-  const hiddenHit = [...hiddenBlocks, ...comments].map((b) => b.replace(/<[^>]+>/g, ' ').match(INJECTION)).find(Boolean);
+  const hiddenHit = [...hiddenBlocks, ...comments].map((b) => b.replace(/<[^<>]{1,2000}>/g, ' ').match(INJECTION)).find(Boolean);
   if (hiddenHit || visibleHit) out.push({ id: 'ai-prompt-injection', cat: 'security', sev: 'high', title: hiddenHit ? 'Hidden instructions aimed at AI assistants' : 'Text that tries to instruct AI assistants', detail: `Found: "${(hiddenHit || visibleHit)[0].slice(0, 90)}". AI engines and Google treat this as manipulation, and it can get the page ignored or flagged. If a plugin or theme added it, remove it.` });
   if (text.length < 400) return out; // SPA or thin page: content checks need rendered text
   // article signals: dates and author

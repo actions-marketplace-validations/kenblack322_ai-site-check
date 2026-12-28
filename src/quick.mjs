@@ -3,7 +3,7 @@
 // Requests per check: robots.txt, homepage, up to 3 own JS bundles, favicon, sitemap, DNS-over-HTTPS lookups.
 import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.mjs';
 import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask } from './patterns.mjs';
-import { parseRobots, makeCollector, trunc, UA_TOKEN } from './util.mjs';
+import { parseRobots, makeCollector, trunc, UA_TOKEN, htmlToText } from './util.mjs';
 import { enrich } from './report.mjs';
 import { rawHtmlChecks, validateJsonLd, aiVisibility } from './extra.mjs';
 
@@ -67,7 +67,7 @@ function metaContent(html, key) {
   return null;
 }
 function visibleText(html) {
-  return html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+  return htmlToText(html);
 }
 
 export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinity, allowLocal = false } = {}) {

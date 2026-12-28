@@ -1,7 +1,7 @@
 // Core scan: polite crawl of a few pages, browser render, checks, findings.
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { UA, politeFetch, parseRobots, makeCollector, sleep, sameSite, normPath, trunc, host } from './util.mjs';
+import { UA, politeFetch, parseRobots, makeCollector, sleep, sameSite, normPath, trunc, host, htmlToText } from './util.mjs';
 import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.mjs';
 import { createHash } from 'node:crypto';
 import { promises as dnsp } from 'node:dns';
@@ -683,5 +683,5 @@ function diffText(before, after) {
 function contextAround(text, i, len) { return text.slice(Math.max(0, i - 40), i + len + 60).replace(/\s+/g, ' ').trim(); }
 
 function visibleTextFromHtml(html) {
-  return (html || '').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+  return htmlToText(html);
 }

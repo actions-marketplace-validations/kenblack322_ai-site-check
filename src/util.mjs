@@ -31,10 +31,12 @@ export function parseRobots(text) {
   for (const raw of (text || '').split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
     if (!line) continue;
-    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
-    if (!m) continue;
-    const key = m[1].toLowerCase();
-    const val = m[2].trim();
+    const ci = line.indexOf(':');
+    if (ci < 1) continue;
+    const kk = line.slice(0, ci).trim();
+    if (!/^[a-z-]+$/i.test(kk)) continue;
+    const key = kk.toLowerCase();
+    const val = line.slice(ci + 1).trim();
     if (key === 'user-agent') {
       if (!lastWasAgent) { cur = { agents: [], rules: [], crawlDelay: null }; groups.push(cur); }
       cur.agents.push(val.toLowerCase());
@@ -93,3 +95,48 @@ export const host = (u) => { try { return new URL(u).host; } catch { return ''; 
 export const sameSite = (a, b) => host(a).replace(/^www\./, '') === host(b).replace(/^www\./, '');
 export const normPath = (u) => { try { const x = new URL(u); return x.origin + (x.pathname.replace(/\/+$/, '') || '/'); } catch { return u; } };
 export const trunc = (s, n = 140) => (s && s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+// Linear-time HTML to visible text: drops script/style/noscript blocks and all tags by scanning, no backtracking regexes.
+const RAW_BLOCKS = ['script', 'style', 'noscript'];
+const isNameChar = (c) => /[a-z0-9_-]/i.test(c || '');
+function rawBlockAt(html, i) {
+  for (const name of RAW_BLOCKS) {
+    if (html.slice(i + 1, i + 1 + name.length).toLowerCase() === name && !isNameChar(html[i + 1 + name.length])) return name;
+  }
+  return null;
+}
+function findRawClose(html, from, name) {
+  let j = html.indexOf('</', from);
+  while (j !== -1) {
+    if (html.slice(j + 2, j + 2 + name.length).toLowerCase() === name && !isNameChar(html[j + 2 + name.length])) {
+      const gt = html.indexOf('>', j + 2 + name.length);
+      return gt === -1 ? -1 : gt + 1;
+    }
+    j = html.indexOf('</', j + 2);
+  }
+  return -1;
+}
+export function htmlToText(html) {
+  html = String(html || '');
+  const out = [];
+  const noClose = new Set();
+  let i = 0;
+  const n = html.length;
+  while (i < n) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) { out.push(html.slice(i)); break; }
+    if (lt > i) out.push(html.slice(i, lt));
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) { out.push(html.slice(lt)); break; }
+    if (gt === lt + 1) { out.push('<>'); i = gt + 1; continue; }
+    const raw = rawBlockAt(html, lt);
+    if (raw && !noClose.has(raw)) {
+      const end = findRawClose(html, gt + 1, raw);
+      if (end !== -1) { out.push(' '); i = end; continue; }
+      noClose.add(raw);
+    }
+    out.push(' ');
+    i = gt + 1;
+  }
+  return out.join('').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+}
