@@ -1,0 +1,23 @@
+# Weekly check of production. Full browser scan, HTML report kept as an artifact.
+name: site-check-weekly
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - id: check
+        uses: kenblack322/ai-site-check@v1
+        with:
+          url: https://example.com
+          mode: full
+          pages: 8
+          fail-on: high
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.check.outputs.report-path != ''
+        with:
+          name: site-check-report
+          path: ${{ steps.check.outputs.report-path }}

@@ -1,0 +1,22 @@
+name: action-test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - action.yml
+      - scripts/action-run.mjs
+      - .github/workflows/action-test.yml
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        uses: ./
+        with:
+          url: https://misharin.dev
+          mode: quick
+          fail-on: none
+      - name: Show outputs
+        run: echo "score=${{ steps.check.outputs.score }} issues=${{ steps.check.outputs.issues-count }} high=${{ steps.check.outputs.high-count }}"

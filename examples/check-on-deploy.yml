@@ -1,0 +1,30 @@
+# Check the preview URL after Vercel finishes a deployment. Result goes to the job summary.
+name: site-check-preview
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Preview'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: kenblack322/ai-site-check@v1
+        with:
+          url: ${{ github.event.deployment_status.environment_url }}
+          fail-on: high
+
+# Netlify: no deployment_status event by default. Use the Netlify build plugin or the
+# netlify/actions step that exposes the deploy URL, then pass it in:
+#
+#   - id: deploy
+#     run: echo "url=$(netlify deploy --json | jq -r .deploy_url)" >> "$GITHUB_OUTPUT"
+#   - uses: kenblack322/ai-site-check@v1
+#     with:
+#       url: ${{ steps.deploy.outputs.url }}
+#
+# comment: 'true' only posts on pull_request runs, and deployment_status has no pull
+# request context. For a PR comment, trigger on pull_request and wait for the preview URL (for example with
+# patrickedqvist/wait-for-vercel-preview), then pass that URL.

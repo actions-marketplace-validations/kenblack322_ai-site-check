@@ -97,3 +97,29 @@ npm test   # quick check + full scanner against local fixture sites
 ```
 
 Active form tests run only against the local fixture (`fixture/server.mjs`); on real sites the scanner is passive and never submits forms.
+
+## GitHub Action
+
+Run the check in CI, get the score in the job summary and fail the build on high severity issues.
+
+```yaml
+- uses: kenblack322/ai-site-check@v1
+  with:
+    url: https://your-preview-or-prod-url.com
+    # mode: quick            quick (default) or full (headless browser, slower)
+    # fail-on: high          none | high | medium
+    # comment: 'true'        sticky PR comment, needs permissions: pull-requests: write
+```
+
+Outputs: `score`, `issues-count`, `high-count`, `report-path` (full mode). To keep the HTML report from a full scan, add a follow-up step:
+
+```yaml
+- id: check
+  uses: kenblack322/ai-site-check@v1
+  with: { url: https://your-site.com, mode: full }
+- uses: actions/upload-artifact@v4
+  if: always() && steps.check.outputs.report-path != ''
+  with: { name: site-check-report, path: '${{ steps.check.outputs.report-path }}' }
+```
+
+More in [examples/](examples/): check a Vercel or Netlify preview, weekly production check.

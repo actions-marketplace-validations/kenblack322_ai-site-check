@@ -1,0 +1,84 @@
+name: 'AI Site Launch Check'
+description: 'Free launch check for AI-built sites: dead backends, forms that send nothing, exposed keys, builder leftovers. Score, job summary and PR comment.'
+author: 'Iurii Misharin'
+branding:
+  icon: 'check-circle'
+  color: 'green'
+
+inputs:
+  url:
+    description: 'Public URL of the site to check (preview or production)'
+    required: true
+  mode:
+    description: 'quick (no browser, fast) or full (headless browser, several pages, slower)'
+    required: false
+    default: 'quick'
+  pages:
+    description: 'Max pages to scan in full mode'
+    required: false
+    default: '5'
+  fail-on:
+    description: 'Fail the step when issues at or above this severity exist: none, high (critical and high) or medium'
+    required: false
+    default: 'high'
+  comment:
+    description: 'true to post one sticky summary comment on pull requests (needs pull-requests: write)'
+    required: false
+    default: 'false'
+  version:
+    description: 'npm version of ai-site-check to run'
+    required: false
+    default: '0.4.1'
+  github-token:
+    description: 'Token used for the PR comment'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  score:
+    description: 'Score 0 to 100'
+    value: ${{ steps.run.outputs.score }}
+  issues-count:
+    description: 'Number of issues (critical, high, medium, low)'
+    value: ${{ steps.run.outputs.issues-count }}
+  high-count:
+    description: 'Number of critical and high issues'
+    value: ${{ steps.run.outputs.high-count }}
+  report-path:
+    description: 'Path of the HTML report (full mode only, empty in quick mode)'
+    value: ${{ steps.run.outputs.report-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install browser (full mode)
+      if: inputs.mode == 'full'
+      shell: bash
+      run: |
+        cd "$RUNNER_TEMP"
+        npx --yes "playwright@^1.55.0" install chromium-headless-shell
+
+    - name: Run ai-site-check
+      id: run
+      shell: bash
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PAGES: ${{ inputs.pages }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        set +e
+        OUT="$RUNNER_TEMP/ai-site-check-result.json"
+        ARGS=(--json)
+        if [ "$INPUT_MODE" = "full" ]; then ARGS+=(--pages "$INPUT_PAGES"); else ARGS+=(--quick); fi
+        cd "$RUNNER_TEMP"
+        npx --yes "ai-site-check@${INPUT_VERSION}" "$INPUT_URL" "${ARGS[@]}" > "$OUT" 2> "$RUNNER_TEMP/ai-site-check.err"
+        [ -s "$OUT" ] || cat "$RUNNER_TEMP/ai-site-check.err" >&2
+        node "${{ github.action_path }}/scripts/action-run.mjs" "$OUT"
