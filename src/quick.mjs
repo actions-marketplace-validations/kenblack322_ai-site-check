@@ -7,7 +7,7 @@ import { parseRobots, makeCollector, trunc, UA_TOKEN } from './util.mjs';
 import { enrich } from './report.mjs';
 import { rawHtmlChecks, validateJsonLd, aiVisibility } from './extra.mjs';
 
-export const QUICK_VERSION = '0.4.1';
+export const QUICK_VERSION = '0.4.2';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;
