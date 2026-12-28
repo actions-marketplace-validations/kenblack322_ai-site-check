@@ -2,7 +2,7 @@
 // Used by the hosted Worker (Streamable HTTP, stateless) and by the local stdio server.
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
-export function makeMcpHandler({ name, version, instructions, tools }) {
+export function makeMcpHandler({ name, title, version, instructions, tools }) {
   return async function handle(msg) {
     if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return msg && 'id' in msg ? err(msg.id ?? null, -32600, 'Invalid request') : null;
     const isNotification = !('id' in msg);
@@ -14,12 +14,12 @@ export function makeMcpHandler({ name, version, instructions, tools }) {
         return ok(id, {
           protocolVersion: SUPPORTED_VERSIONS.includes(asked) ? asked : SUPPORTED_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name, version },
+          serverInfo: title ? { name, title, version } : { name, version },
           instructions,
         });
       }
       if (method === 'ping') return ok(id, {});
-      if (method === 'tools/list') return ok(id, { tools: tools.map(({ run, ...t }) => t) });
+      if (method === 'tools/list') return ok(id, { tools: tools.map(({ run, ...t }) => ({ ...t, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true, ...(t.annotations || {}) } })) });
       if (method === 'tools/call') {
         const tool = tools.find((t) => t.name === params.name);
         if (!tool) return err(id, -32602, `Unknown tool: ${params.name}`);

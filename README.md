@@ -18,6 +18,25 @@ CLI and MCP server. Full list of automated checks: https://misharin.dev/tools/ch
 | Remote MCP, no install | `https://misharin.dev/mcp` |
 | Web, nothing to install | https://misharin.dev/tools/site-check |
 
+## Install in your AI
+
+The remote server `https://misharin.dev/mcp` is free, read-only, needs no API key and no sign-in (Streamable HTTP, 11 tools).
+
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=ai-site-check&config=eyJ1cmwiOiJodHRwczovL21pc2hhcmluLmRldi9tY3AifQ%3D%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522ai-site-check%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fmisharin.dev%252Fmcp%2522%257D)
+
+| Client | Command or setting |
+| --- | --- |
+| Claude (claude.ai, Desktop) | Settings, Connectors, Add custom connector, paste `https://misharin.dev/mcp`, sign-in: none |
+| Claude Code | `claude mcp add --transport http ai-site-check https://misharin.dev/mcp` |
+| VS Code | `code --add-mcp '{"name":"ai-site-check","type":"http","url":"https://misharin.dev/mcp"}'` |
+| Cursor | `~/.cursor/mcp.json`: `{"mcpServers":{"ai-site-check":{"url":"https://misharin.dev/mcp"}}}` |
+| Gemini CLI | `gemini mcp add --transport http --scope user ai-site-check https://misharin.dev/mcp`, or `gemini extensions install https://github.com/kenblack322/ai-site-check` |
+| Codex CLI | `codex mcp add ai-site-check --url https://misharin.dev/mcp` |
+| Cline | `{"mcpServers":{"ai-site-check":{"type":"streamableHttp","url":"https://misharin.dev/mcp"}}}` |
+| Any client, local | `npx -y ai-site-check mcp` |
+
+Steps for ChatGPT, Windsurf, Zed, Goose, LM Studio, Continue, JetBrains and more: https://misharin.dev/tools/install-mcp
+
 ## What it finds
 
 What makes an AI-built site lose customers or look unfinished:

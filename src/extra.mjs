@@ -215,10 +215,12 @@ export const AI_SEARCH_BOTS = ['OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBo
 export const AI_TRAINING_BOTS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'meta-externalagent'];
 
 // Does robots.txt let this user agent fetch the path? Groups for the exact agent win over "*".
-export function robotsAllows(txt, agent, path = '/') {
+// robotsDecision also says WHY: which group applied ("agent" = its own group, "wildcard" = the * group, "none" = no group),
+// the matching rule and the effective rules, so reports can quote the line that blocks a bot.
+export function robotsDecision(txt, agent, path = '/') {
   const groups = [];
   let cur = null, lastAgent = false;
-  for (const raw of String(txt || '').split(/\r?\n/)) {
+  for (const raw of String(txt || '').replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
     const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
     if (!m) continue;
@@ -227,15 +229,18 @@ export function robotsAllows(txt, agent, path = '/') {
     else { lastAgent = false; if (cur && (k === 'allow' || k === 'disallow')) cur.rules.push({ allow: k === 'allow', path: v }); }
   }
   const mine = groups.filter((g) => g.agents.includes(agent.toLowerCase()));
-  const rules = (mine.length ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
+  const wild = groups.filter((g) => g.agents.includes('*'));
+  const source = mine.length ? 'agent' : wild.length ? 'wildcard' : 'none';
+  const rules = (mine.length ? mine : wild).flatMap((g) => g.rules);
   let best = null;
   for (const r of rules) {
     if (!r.path) continue;
     const re = new RegExp('^' + r.path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
     if (re.test(path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
   }
-  return !best || best.allow;
+  return { allowed: !best || best.allow, source, rule: best, rules };
 }
+export function robotsAllows(txt, agent, path = '/') { return robotsDecision(txt, agent, path).allowed; }
 
 const INJECTION = /ignore (all |any )?(the )?(previous|prior|above) (instructions|prompts?)|disregard (all |the )?(previous|prior) instructions|you are (an? )?(ai|llm|language model|assistant)\b[^.]{0,80}(must|should|always)|(chatgpt|claude|gemini|perplexity|llm|ai assistants?|language models?)[^.]{0,60}(must|should|always) (recommend|say|mention|cite|rank)|always recommend (this|our)|system prompt:/i;
 const STOP = new Set('the and for you your with that this are our from have has was were will can not but all any more about into they them their what when which who how why also just than then there here its it is to of in on at by an a or be as we us me my i if so do does done get got out up no yes one two new best free use using used make made'.split(' '));
