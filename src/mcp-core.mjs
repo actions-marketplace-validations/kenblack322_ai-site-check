@@ -19,7 +19,7 @@ export function makeMcpHandler({ name, title, version, instructions, tools }) {
         });
       }
       if (method === 'ping') return ok(id, {});
-      if (method === 'tools/list') return ok(id, { tools: tools.map(({ run, ...t }) => ({ ...t, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true, ...(t.annotations || {}) } })) });
+      if (method === 'tools/list') return ok(id, { tools: tools.map(({ run, ...t }) => ({ ...t, annotations: { title: t.title || TOOL_TITLES[t.name] || t.name, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true, ...(t.annotations || {}) } })) });
       if (method === 'tools/call') {
         const tool = tools.find((t) => t.name === params.name);
         if (!tool) return err(id, -32602, `Unknown tool: ${params.name}`);
@@ -42,4 +42,12 @@ export function makeMcpHandler({ name, title, version, instructions, tools }) {
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });
 const err = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
-export const CHECK_TOOL_DESCRIPTION = 'Free launch check for a public website (127 automated checks, full list at https://misharin.dev/tools/checks), especially sites built with AI builders (Lovable, Bolt, v0, Replit, Framer AI, Webflow AI, Cursor). Finds what makes a site look unfinished or lose customers: backend (Supabase) offline, forms that show "sent" but send nothing, secret API keys exposed in public code, builder default title, favicon and social image, placeholder text, noindex, missing meta and sitemap, consent and analytics problems, invalid JSON-LD, render-blocking scripts, duplicate ids, default form messages. Returns issues with ready-to-paste fix prompts for the builder. Passive and read-only: nothing is submitted to the site.';
+// Human-readable names for directory listings (annotations.title)
+const TOOL_TITLES = {
+  check_site: 'Website launch check', check_meta: 'Page meta and Open Graph check', generate_schema: 'JSON-LD schema generator',
+  webflow_limits: 'Webflow plan and CMS limits', ai_crawlers: 'AI crawler access check', llms_txt: 'llms.txt validator',
+  check_sitemap: 'Sitemap check', detect_builder: 'Website builder detector', supabase_status: 'Supabase project status',
+  webflow_redirects_validate: 'Webflow 301 redirect validator', check_cms_csv: 'Webflow CMS CSV import check',
+  llms_full: 'llms-full.txt generator', scan_site_full: 'Full browser scan of a website',
+};
+export const CHECK_TOOL_DESCRIPTION = 'Free launch check for a public website (full list of checks at https://misharin.dev/tools/checks), especially sites built with AI builders (Lovable, Bolt, v0, Replit, Framer AI, Webflow AI, Cursor). Finds what makes a site look unfinished or lose customers: backend (Supabase) offline, forms that show "sent" but send nothing, secret API keys exposed in public code, builder default title, favicon and social image, placeholder text, noindex, missing meta and sitemap, consent and analytics problems, invalid JSON-LD, render-blocking scripts, duplicate ids, default form messages. Returns issues with ready-to-paste fix prompts for the builder. Passive and read-only: nothing is submitted to the site.';
