@@ -1,5 +1,5 @@
 name: 'AI Site Launch Check'
-description: 'Free launch check for AI-built sites: dead backends, forms that send nothing, exposed keys, builder leftovers. Score, job summary and PR comment.'
+description: 'Launch check for AI-built sites: dead backends, forms that send nothing, exposed keys. Score, job summary, PR comment.'
 author: 'Iurii Misharin'
 branding:
   icon: 'check-circle'
