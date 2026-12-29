@@ -123,6 +123,14 @@ The MCP tools take no custom headers, and the MCP server ignores `AI_SITE_CHECK_
 
 Runs on your machine. The scan is passive: it loads public pages like a visitor, respects robots.txt and never submits forms.
 
+Outbound requests, all of them:
+
+- The site you asked to check: its public pages, robots.txt, sitemap and its own JavaScript.
+- DNS over HTTPS lookups to Cloudflare's public resolver (`cloudflare-dns.com`) for the checked hostname and any Supabase project host found in its code, to tell a live backend from a deleted one. Only that hostname is sent.
+- In the local MCP server, every tool except `check_site` and `scan_site_full` is forwarded to the hosted server at `https://misharin.dev/mcp` with the arguments you passed (a URL, a CSV, a list of redirects).
+
+Nothing reads local files, environment variables or keys, and no usage data or telemetry is sent anywhere.
+
 If it saved you a bad launch, a star helps others find it.
 
 MIT. Made by [Iurii Misharin](https://misharin.dev/).
