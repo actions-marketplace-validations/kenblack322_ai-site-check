@@ -87,6 +87,9 @@ export function probeVerdict(checks) {
   if (checks.length && checks.every((c) => c.state === 'down')) return 'down';
   return 'unclear';
 }
+// Strip trailing slashes without a regex (a /\/+$/ scan is quadratic on long runs of slashes).
+const trimTrailingSlashes = (s) => { let e = s.length; while (e > 0 && s.charCodeAt(e - 1) === 47) e--; return s.slice(0, e); };
+
 export async function probeSupabaseBase(base, { getter = probeGet, allowLocal = false } = {}) {
   const out = { base, checked: false, result: 'not-checked', reason: '', requests: 0, checks: [] };
   if (!allowLocal) {
@@ -98,7 +101,7 @@ export async function probeSupabaseBase(base, { getter = probeGet, allowLocal = 
   }
   out.checked = true;
   for (const p of SUPABASE_PROBE_PATHS) {
-    const r = await getter(base.replace(/\/+$/, '') + p); out.requests++;
+    const r = await getter(trimTrailingSlashes(base) + p); out.requests++;
     out.checks.push({ path: p, ...probeMeaning(p, r) });
   }
   out.result = probeVerdict(out.checks);

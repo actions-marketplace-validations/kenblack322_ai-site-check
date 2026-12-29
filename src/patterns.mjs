@@ -1,3 +1,5 @@
+// Strip trailing slashes without a regex (avoids quadratic backtracking on long slash runs).
+const trimSlashesEnd = (s) => { let e = s.length; while (e > 0 && s.charCodeAt(e - 1) === 47) e--; return s.slice(0, e); };
 // Text and code patterns. Kept separate so false positives can be tuned in one place.
 
 export const PLACEHOLDER_PATTERNS = [
@@ -104,7 +106,7 @@ export function supabaseBase(raw) {
   if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
   const host = u.hostname.toLowerCase();
   if (!host.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(host) || SB_SKIP_HOST.test(host) || SB_PLACEHOLDER.test(raw)) return null;
-  const path = u.pathname.replace(SB_API_SUFFIX, '').replace(/\/+$/, '');
+  const path = trimSlashesEnd(u.pathname.replace(SB_API_SUFFIX, ''));
   return { base: `${u.protocol}//${host}${u.port ? ':' + u.port : ''}${path}`, host };
 }
 

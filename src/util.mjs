@@ -1,5 +1,7 @@
 // Shared helpers: polite fetch, robots.txt, finding factory.
 import { scopedFetch } from './headers.mjs';
+// Strip trailing slashes without a regex (avoids quadratic backtracking on long slash runs).
+const trimSlashesEnd = (s) => { let e = s.length; while (e > 0 && s.charCodeAt(e - 1) === 47) e--; return s.slice(0, e); };
 export const UA_TOKEN = 'AISiteQA-Prototype/0.1';
 export const UA = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 ${UA_TOKEN}`;
 
@@ -95,7 +97,7 @@ export function makeCollector() {
 
 export const host = (u) => { try { return new URL(u).host; } catch { return ''; } };
 export const sameSite = (a, b) => host(a).replace(/^www\./, '') === host(b).replace(/^www\./, '');
-export const normPath = (u) => { try { const x = new URL(u); return x.origin + (x.pathname.replace(/\/+$/, '') || '/'); } catch { return u; } };
+export const normPath = (u) => { try { const x = new URL(u); return x.origin + (trimSlashesEnd(x.pathname) || '/'); } catch { return u; } };
 export const trunc = (s, n = 140) => (s && s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // Linear-time HTML to visible text: drops script/style/noscript blocks and all tags by scanning, no backtracking regexes.
