@@ -40,7 +40,7 @@ inputs:
   version:
     description: 'npm version of ai-site-check to run'
     required: false
-    default: '0.4.4'
+    default: '0.4.5'
   github-token:
     description: 'Token used for the PR comment'
     required: false
