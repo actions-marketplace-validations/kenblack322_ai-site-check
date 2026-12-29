@@ -1,0 +1,22 @@
+name: Bug report
+description: A check is wrong, crashes or misses something
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `npx ai-site-check --version`, or "hosted MCP"
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Checked URL (optional)
+      description: Leave empty if the site is private
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true
