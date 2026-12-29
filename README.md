@@ -68,6 +68,16 @@ npx ai-site-check yoursite.com --json
 
 The full scan needs a headless browser once: `npx playwright install chromium-headless-shell`. Without it you get the quick check.
 
+**Protected preview or staging.** Send extra request headers with `--header "Name: value"` (repeatable) or, better for secrets, the `AI_SITE_CHECK_HEADERS` environment variable with one `Name: value` per line, so the value stays out of shell history:
+
+```bash
+AI_SITE_CHECK_HEADERS="x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" \
+  npx ai-site-check https://my-branch-myteam.vercel.app
+npx ai-site-check https://staging.example.com --header "Authorization: Basic $STAGING_BASIC"
+```
+
+Headers go only to the origin of the URL you check (scheme, host and port): homepage, robots.txt, sitemap, own JS bundles and the browser's requests to that origin. Third-party hosts, CDNs, Supabase and DNS lookups, redirects to another origin and the hosted server at misharin.dev never get them. Output, JSON and the HTML report show only the header names, never the values. Header names must be valid HTTP tokens, and values with line breaks are refused.
+
 ## Use with Claude
 
 **Claude Code plugin** (MCP servers plus a skill that checks your site and fixes the issues in your code):
@@ -101,6 +111,8 @@ Tools (14): `check_site`, `scan_site_full`, `check_meta`, `generate_schema`, `we
 ### How the local server works
 
 The local server lists the same 13 tools as the hosted server plus `scan_site_full`; the tool list is embedded in the package (`src/remote-tools.json`, refreshed with `node scripts/sync-remote-tools.mjs`), so `tools/list` works offline. `check_site` and `scan_site_full` run on your machine. Every other tool is forwarded to https://misharin.dev/mcp and needs internet access; only the tool arguments you pass (a URL, a CSV, a list of redirects) are sent.
+
+The MCP tools take no custom headers, and the MCP server ignores `AI_SITE_CHECK_HEADERS`, so bypass secrets and passwords never pass through the model's context. Check a protected preview with the CLI or the GitHub Action instead.
 
 ## Online
 
@@ -138,6 +150,8 @@ Run it on your preview deployment before merging, not only on production. The ch
     # ignore: noindex        finding ids left out of the gate and the counts (score unchanged)
     # wait-seconds: '60'     wait for a fresh deployment to answer, 0 (default) means no wait
     # comment: 'true'        sticky PR comment, needs permissions: pull-requests: write
+    # headers: |             extra request headers for a protected preview, one "Name: value" per line,
+    #   x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 ```
 
 `url` takes any expression, so a URL from an earlier step or from the event payload works. Outputs: `score`, `issues-count`, `high-count`, `report-path` (full mode). To keep the HTML report from a full scan, add a follow-up step:
@@ -174,6 +188,10 @@ jobs:
           fail-on: high
           wait-seconds: '60'
           ignore: noindex,sitemap-foreign-host,canonical-foreign
+          # only needed with Deployment Protection on previews, see "Protected previews" below
+          headers: |
+            x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+            x-vercel-set-bypass-cookie: true
 ```
 
 Vercel also sends `repository_dispatch` events (`vercel.deployment.success`, URL in `github.event.client_payload.url`). That variant is in [examples/check-on-deploy.yml](examples/check-on-deploy.yml).
@@ -213,4 +231,10 @@ npx ai-site-check https://my-branch-myteam.vercel.app
 
 Pass them in `ignore`. Keep checking production without `ignore`, because there a `noindex` is a real launch blocker.
 
-**Protected previews.** Vercel Deployment Protection, password protection or an access gate makes the preview answer 401 or 403, and the check reports the site as down (the job summary says the URL asks for a login). The Action cannot send custom headers yet, so the `x-vercel-protection-bypass` header is not supported. For the check, add the preview domain to Vercel Deployment Protection Exceptions, turn protection off for previews, or check a staging domain without protection.
+**Protected previews.** Vercel Deployment Protection, password protection or an access gate makes the preview answer 401 or 403, and the check reports the site as down (the job summary says the URL asks for a login). Pass the credentials in the `headers` input:
+
+- **Vercel Deployment Protection.** In the Vercel project, open Deployment Protection and create a secret under Protection Bypass for Automation (Vercel exposes it to deployments as `VERCEL_AUTOMATION_BYPASS_SECRET`). Save the same value as a GitHub Actions secret named `VERCEL_AUTOMATION_BYPASS_SECRET` and send it in the `x-vercel-protection-bypass` header, as in the workflow above. `x-vercel-set-bypass-cookie: true` is optional: Vercel then also sets a bypass cookie, which helps the full browser scan on same-origin redirects.
+- **Basic auth.** Store the whole header value as a secret, for example `Basic dXNlcjpwYXNz` (base64 of `user:password`), and pass `Authorization: ${{ secrets.STAGING_BASIC_AUTH }}`.
+- **A token header** (Cloudflare Access service token, a custom gate): `CF-Access-Client-Id: ${{ secrets.CF_ACCESS_CLIENT_ID }}` and `CF-Access-Client-Secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}`, one per line.
+
+The Action hands the headers to the CLI through the `AI_SITE_CHECK_HEADERS` environment variable, never on the command line, and GitHub masks secrets in the log. The headers are sent only to the origin of `url`, never to other hosts, and the summary, PR comment and report show only header names. Other options without a secret: add the preview domain to Vercel Deployment Protection Exceptions, or check a staging domain without protection.

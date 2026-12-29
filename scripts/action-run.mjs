@@ -48,7 +48,7 @@ export function markdown(s, { failOn = 'high' } = {}) {
   } else L.push('No issues found.');
   L.push('');
   if (s.ignored?.length) L.push(`Ignored by config: ${s.ignored.join(', ')}.`, '');
-  if (s.locked) L.push('The URL asks for a login. Preview deployments are often protected (Vercel Deployment Protection, Netlify password, Cloudflare Access). Make this URL reachable without a login for the check, see https://github.com/kenblack322/ai-site-check#check-the-preview-before-you-ship', '');
+  if (s.locked) L.push('The URL asks for a login. Preview deployments are often protected (Vercel Deployment Protection, Netlify password, Cloudflare Access). Pass the bypass secret or credentials in the headers input (for Vercel: x-vercel-protection-bypass), or make this URL reachable without a login, see https://github.com/kenblack322/ai-site-check#check-the-preview-before-you-ship', '');
   L.push(failOn === 'none' ? 'Gate: off (fail-on none).' : `Gate: ${s.fail ? 'failed' : 'passed'} (fail-on ${failOn}).`);
   L.push('');
   L.push(STAR);

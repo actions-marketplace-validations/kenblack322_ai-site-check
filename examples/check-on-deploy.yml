@@ -22,6 +22,14 @@ jobs:
           # Vercel previews always send X-Robots-Tag: noindex and their sitemap
           # lists the production domain. Both are correct on a preview.
           ignore: noindex,sitemap-foreign-host,canonical-foreign
+          # Deployment Protection on previews: create a Protection Bypass for Automation
+          # secret in the Vercel project (Deployment Protection settings) and save the same
+          # value as the GitHub secret VERCEL_AUTOMATION_BYPASS_SECRET. The headers are sent
+          # only to the preview's origin, and the output shows only their names.
+          # Remove these lines if previews are not protected.
+          headers: |
+            x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+            x-vercel-set-bypass-cookie: true
 
 # Vercel also sends repository_dispatch events and recommends them over deployment_status:
 #
@@ -37,13 +45,15 @@ jobs:
 #         with:
 #           url: ${{ github.event.client_payload.url }}
 #           ignore: noindex,sitemap-foreign-host,canonical-foreign
+#           headers: |
+#             x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 #
 # repository_dispatch only runs workflow files that exist on the default branch.
 #
-# Deployment Protection: protected previews answer 401 and the check reports the site
-# as down. The Action cannot send the x-vercel-protection-bypass header yet. Add the
-# preview domain to Deployment Protection Exceptions, turn protection off for
-# previews, or check a staging domain without protection.
+# Deployment Protection: without the headers input a protected preview answers 401 and
+# the check reports the site as down. If the secret is missing (for example on pull
+# requests from forks, where GitHub does not pass secrets), the header line is empty
+# after "x-vercel-protection-bypass:" and the CLI refuses it with a clear error.
 #
 # comment: 'true' only posts on pull_request runs, and deployment_status has no pull
 # request context, so the result lives in the job summary and the commit check.

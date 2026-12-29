@@ -1,9 +1,10 @@
 // Core scan: polite crawl of a few pages, browser render, checks, findings.
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { UA, politeFetch, parseRobots, makeCollector, sleep, sameSite, normPath, trunc, host, htmlToText } from './util.mjs';
+import { UA, politeFetch as politeFetchRaw, parseRobots, makeCollector, sleep, sameSite, normPath, trunc, host, htmlToText } from './util.mjs';
 import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.mjs';
 import { createHash } from 'node:crypto';
+import { makeScope, scopedFetch } from './headers.mjs';
 import { promises as dnsp } from 'node:dns';
 import { collectExtra, keyboardAudit, extraFindings, detectCmp, isTrackingHit, rawHtmlChecks, aiVisibility } from './extra.mjs';
 import { PLACEHOLDER_PATTERNS, STOCK_NAMES, FAKE_COMPANIES, STOCK_AVATAR_HOSTS, TESTIMONIAL_HEADING, BIG_BRANDS, SOCIAL_ROOTS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, decodeJwt, mask } from './patterns.mjs';
@@ -19,6 +20,10 @@ export async function scanSite(startUrl, opts = {}) {
   const add = col.add;
   const t0 = Date.now();
   const meta = { startUrl, startedAt: new Date().toISOString(), pages: [], skipped: [], requests: 0 };
+  // custom request headers (opts.headers): only ever sent to the origin of startUrl, see headers.mjs
+  const scope = makeScope(startUrl, opts.headers);
+  if (scope) meta.requestHeaders = scope.names;
+  const politeFetch = (u, o = {}) => politeFetchRaw(u, { ...o, scope });
 
   // 1. robots.txt and sitemap, raw homepage
   const origin = new URL(startUrl).origin;
@@ -59,6 +64,9 @@ export async function scanSite(startUrl, opts = {}) {
   // tests only: keep fixture pages from reaching real third-party hosts (requests are still observed, then aborted)
   if (opts.blockExternal) await ctx.route('**/*', (r) => (isLocalHost(r.request().url()) ? r.continue() : r.abort('blockedbyclient')));
   const mctx = await browser.newContext({ userAgent: UA.replace('Macintosh; Intel Mac OS X 10_15_7', 'iPhone; CPU iPhone OS 17_0 like Mac OS X') + ' Mobile', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  // Not extraHTTPHeaders: those go to every host. The route adds them only to requests for the target origin;
+  // browser-followed redirects to other hosts never get them (route overrides do not apply to redirects).
+  if (scope) for (const c of [ctx, mctx]) await c.route('**/*', (r) => { const req = r.request(); let same = false; try { same = new URL(req.url()).origin === scope.origin; } catch {} return same ? r.fallback({ headers: { ...req.headers(), ...scope.headers } }) : r.fallback(); });
 
   const scriptBodies = new Map(); // url -> text
   const deadHosts = new Set();
@@ -390,7 +398,7 @@ export async function scanSite(startUrl, opts = {}) {
   async function checkFavicon() {
     const declared = pageData[0]?.favicon;
     const favUrl = declared ? new URL(declared, pageData[0].url).href : finalOrigin + '/favicon.ico';
-    const r = await fetch(favUrl, { headers: { 'user-agent': UA } }).catch(() => null); meta.requests++;
+    const r = await scopedFetch(favUrl, { headers: { 'user-agent': UA } }, scope).catch(() => null); meta.requests++;
     if (!r || !r.ok) { add({ id: 'favicon-missing', cat: 'trust', sev: 'low', title: 'No favicon', detail: `${favUrl} returns ${r?.status ?? 'error'}. Browser tabs and bookmarks show a blank icon.` }); return; }
     const buf = Buffer.from(await r.arrayBuffer());
     const sha = createHash('sha1').update(buf).digest('hex');

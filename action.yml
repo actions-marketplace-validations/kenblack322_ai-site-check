@@ -29,6 +29,10 @@ inputs:
     description: 'Wait up to this many seconds for the URL to answer before checking (useful right after a deploy). 0 means no wait'
     required: false
     default: '0'
+  headers:
+    description: 'Extra request headers for a protected preview or staging, one "Name: value" per line, for example the Vercel header x-vercel-protection-bypass with the VERCEL_AUTOMATION_BYPASS_SECRET secret as its value. Sent only to the origin of url, passed to the CLI through an environment variable, values never printed. Needs ai-site-check 0.4.5 or newer'
+    required: false
+    default: ''
   comment:
     description: 'true to post one sticky summary comment on pull requests (needs pull-requests: write)'
     required: false
@@ -90,6 +94,8 @@ runs:
         INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_IGNORE: ${{ inputs.ignore }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        # secrets travel in the environment, never in argv (argv shows up in process lists and logs)
+        AI_SITE_CHECK_HEADERS: ${{ inputs.headers }}
       run: |
         set +e
         OUT="$RUNNER_TEMP/ai-site-check-result.json"

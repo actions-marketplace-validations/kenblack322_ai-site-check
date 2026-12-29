@@ -5,6 +5,7 @@ import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.
 import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask, findSupabaseBackends } from './patterns.mjs';
 import { parseRobots, makeCollector, trunc, UA_TOKEN, htmlToText } from './util.mjs';
 import { enrich } from './report.mjs';
+import { scopedFetch, makeScope } from './headers.mjs';
 import { rawHtmlChecks, validateJsonLd, aiVisibility } from './extra.mjs';
 
 export const QUICK_VERSION = '0.4.5';
@@ -12,9 +13,10 @@ const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;
 
-async function get(url, { timeout = 10000, accept = '*/*', binary = false } = {}) {
+// scope: custom headers, added only on requests to the target origin (headers.mjs)
+async function getRaw(url, { timeout = 10000, accept = '*/*', binary = false, scope = null } = {}) {
   try {
-    const res = await fetch(url, { headers: { 'user-agent': UA, accept }, redirect: 'follow', signal: AbortSignal.timeout(timeout) });
+    const res = await scopedFetch(url, { headers: { 'user-agent': UA, accept }, redirect: 'follow', signal: AbortSignal.timeout(timeout) }, scope);
     const body = binary ? new Uint8Array(await res.arrayBuffer()) : (await res.text()).slice(0, accept.includes('javascript') ? MAX_JS : MAX_HTML);
     return { ok: res.ok, status: res.status, url: res.url || url, headers: Object.fromEntries(res.headers), body };
   } catch (e) {
@@ -124,13 +126,16 @@ function visibleText(html) {
   return htmlToText(html);
 }
 
-export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinity, allowLocal = false } = {}) {
+export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinity, allowLocal = false, headers = null } = {}) {
   const t0 = Date.now();
   const v = allowLocal && /^http:\/\/localhost:\d+/.test(input) ? { url: new URL(input).href, host: 'localhost' } : await validateTarget(input);
   if (v.error) return { error: v.error };
   const { add, findings } = makeCollector();
   const meta = { startUrl: v.url, mode: 'quick', version: QUICK_VERSION, startedAt: new Date().toISOString(), pages: [v.url], requests: 1, cpuHeavy: 0 };
   const origin = new URL(v.url).origin;
+  const scope = makeScope(v.url, headers);
+  if (scope) meta.requestHeaders = scope.names;
+  const get = (u, o = {}) => getRaw(u, { ...o, scope });
 
   const robotsRes = await get(`${origin}/robots.txt`, { timeout: 6000 }); meta.requests++;
   const robots = parseRobots(robotsRes.status === 200 ? robotsRes.body : '');

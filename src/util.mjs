@@ -1,4 +1,5 @@
 // Shared helpers: polite fetch, robots.txt, finding factory.
+import { scopedFetch } from './headers.mjs';
 export const UA_TOKEN = 'AISiteQA-Prototype/0.1';
 export const UA = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 ${UA_TOKEN}`;
 
@@ -8,12 +9,13 @@ export async function politeFetch(url, opts = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), opts.timeout ?? 15000);
   try {
-    const res = await fetch(url, {
+    // opts.scope: custom headers for the target origin only (see headers.mjs)
+    const res = await scopedFetch(url, {
       method: opts.method ?? 'GET',
       redirect: opts.redirect ?? 'follow',
       headers: { 'user-agent': UA, accept: opts.accept ?? '*/*' },
       signal: ctrl.signal,
-    });
+    }, opts.scope);
     const body = opts.method === 'HEAD' ? '' : await res.text().catch(() => '');
     return { ok: res.ok, status: res.status, url: res.url, headers: Object.fromEntries(res.headers), body };
   } catch (e) {

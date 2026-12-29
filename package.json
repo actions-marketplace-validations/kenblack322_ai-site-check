@@ -18,6 +18,7 @@
     "src/detect.mjs",
     "src/patterns.mjs",
     "src/util.mjs",
+    "src/headers.mjs",
     "README.md",
     "LICENSE"
   ],
@@ -40,7 +41,7 @@
   "homepage": "https://misharin.dev/tools/site-check",
   "license": "MIT",
   "scripts": {
-    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/redos.test.mjs && node test/fixture.test.mjs && node test/mcp-local.test.mjs",
+    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/redos.test.mjs && node test/fixture.test.mjs && node test/mcp-local.test.mjs && node test/headers.test.mjs",
     "build": "echo \"No build step needed\""
   },
   "dependencies": {
