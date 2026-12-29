@@ -1,0 +1,29 @@
+# Check a fixed staging URL: on every push to the staging branch, or by hand
+# from the Actions tab (Run workflow). A push runs at the same time as your host's
+# deploy, so it can still see the old build. If the host posts deployment statuses,
+# trigger on deployment_status instead (see check-on-deploy.yml).
+name: site-check-staging
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'URL to check'
+        required: false
+        default: 'https://staging.example.com'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: kenblack322/ai-site-check@v1
+        with:
+          url: ${{ inputs.url || 'https://staging.example.com' }}
+          mode: full               # headless browser, several pages
+          fail-on: high
+          # Keep noindex out of the gate only if staging is meant to be hidden.
+          ignore: noindex

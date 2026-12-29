@@ -21,6 +21,14 @@ inputs:
     description: 'Fail the step when issues at or above this severity exist: none, high (critical and high) or medium'
     required: false
     default: 'high'
+  ignore:
+    description: 'Comma separated finding ids left out of the gate and the counts, for example noindex,sitemap-foreign-host on preview URLs. The score is not changed'
+    required: false
+    default: ''
+  wait-seconds:
+    description: 'Wait up to this many seconds for the URL to answer before checking (useful right after a deploy). 0 means no wait'
+    required: false
+    default: '0'
   comment:
     description: 'true to post one sticky summary comment on pull requests (needs pull-requests: write)'
     required: false
@@ -62,6 +70,14 @@ runs:
         cd "$RUNNER_TEMP"
         npx --yes "playwright@^1.55.0" install chromium-headless-shell
 
+    - name: Wait for the URL
+      if: inputs.wait-seconds != '0' && inputs.wait-seconds != ''
+      shell: bash
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_WAIT: ${{ inputs.wait-seconds }}
+      run: bash "${{ github.action_path }}/scripts/wait-for-url.sh" "$INPUT_URL" "$INPUT_WAIT"
+
     - name: Run ai-site-check
       id: run
       shell: bash
@@ -72,6 +88,7 @@ runs:
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_IGNORE: ${{ inputs.ignore }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
         set +e

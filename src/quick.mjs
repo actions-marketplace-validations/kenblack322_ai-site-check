@@ -2,12 +2,12 @@
 // Node 18+, Cloudflare Workers, Deno. Never submits forms, never sends data, only GETs.
 // Requests per check: robots.txt, homepage, up to 3 own JS bundles, favicon, sitemap, DNS-over-HTTPS lookups.
 import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.mjs';
-import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask } from './patterns.mjs';
+import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask, findSupabaseBackends } from './patterns.mjs';
 import { parseRobots, makeCollector, trunc, UA_TOKEN, htmlToText } from './util.mjs';
 import { enrich } from './report.mjs';
 import { rawHtmlChecks, validateJsonLd, aiVisibility } from './extra.mjs';
 
-export const QUICK_VERSION = '0.4.3';
+export const QUICK_VERSION = '0.4.5';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;
@@ -48,6 +48,60 @@ export async function validateTarget(input) {
   if (d.ips.some((ip) => PRIVATE_V4.test(ip))) return { error: 'Domain points to a private address' };
   u.hash = '';
   return { url: u.href, host: h };
+}
+
+// Health of a Supabase base outside *.supabase.co (self-hosted or custom domain). Polite and keyless: one DNS lookup
+// (validateTarget, which also refuses private addresses) and at most 2 GETs, redirects not followed, no apikey header,
+// nothing sent. The self-hosted gateway (Kong or Envoy, supabase/supabase docker) guards /auth/v1/ and /rest/v1/ with
+// key auth, so 401 without a key is the normal answer of a running gateway. It proves the gateway answers, not that the
+// database, auth or backups work.
+export const SUPABASE_PROBE_PATHS = ['/auth/v1/health', '/rest/v1/'];
+async function probeGet(url) {
+  try {
+    const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(8000) });
+    let body = '';
+    try { body = (await res.text()).slice(0, 2000); } catch {}
+    return { status: res.status, body };
+  } catch (e) { return { status: 0, body: '', error: String(e?.name === 'TimeoutError' ? 'timeout' : e?.cause?.code || e?.message || e).slice(0, 80) }; }
+}
+// Pure: what one answer means.
+export function probeMeaning(path, r) {
+  const st = r?.status || 0;
+  if (!st) return { status: 0, state: 'down', meaning: `no answer (${r?.error || 'connection failed or timed out'})` };
+  if (st === 401 || st === 403) return { status: st, state: 'up', meaning: 'gateway answers, this path needs an API key (normal without a key)' };
+  if (st >= 200 && st < 300) {
+    let j = null; try { j = JSON.parse(r.body || ''); } catch {}
+    if (path.includes('/auth/v1/health') && j && /gotrue|auth/i.test(String(j.name || j.description || ''))) return { status: st, state: 'up', meaning: 'auth service health check answers OK' };
+    return { status: st, state: 'up', meaning: 'answers' };
+  }
+  if (st >= 500) return { status: st, state: 'down', meaning: 'server error: the gateway or the service behind it is failing' };
+  if (st >= 300 && st < 400) return { status: st, state: 'unclear', meaning: 'redirects elsewhere (not followed)' };
+  if (st === 404) return { status: st, state: 'unclear', meaning: 'host answers, but there is no Supabase route at this path' };
+  return { status: st, state: 'unclear', meaning: `answers HTTP ${st}` };
+}
+// Pure: overall verdict from the DNS step and the answers. 'up' | 'down' | 'unclear'.
+export function probeVerdict(checks) {
+  if (checks.some((c) => c.state === 'up')) return 'up';
+  if (checks.length && checks.every((c) => c.state === 'down')) return 'down';
+  return 'unclear';
+}
+export async function probeSupabaseBase(base, { getter = probeGet, allowLocal = false } = {}) {
+  const out = { base, checked: false, result: 'not-checked', reason: '', requests: 0, checks: [] };
+  if (!allowLocal) {
+    const v = await validateTarget(base); out.requests++;
+    if (v.error) {
+      if (/does not exist \(DNS\)/.test(v.error)) return { ...out, checked: true, result: 'down', reason: 'the domain does not resolve in DNS' };
+      return { ...out, reason: `not checked: ${v.error}` };
+    }
+  }
+  out.checked = true;
+  for (const p of SUPABASE_PROBE_PATHS) {
+    const r = await getter(base.replace(/\/+$/, '') + p); out.requests++;
+    out.checks.push({ path: p, ...probeMeaning(p, r) });
+  }
+  out.result = probeVerdict(out.checks);
+  out.degraded = out.result === 'up' && out.checks.some((c) => c.state === 'down');
+  return out;
 }
 
 const ALL_CODE_RE = new RegExp([...SECRET_PATTERNS.map((p) => p.re.source), JWT_RE.source, SUPABASE_URL_RE.source, 'sb_secret_[A-Za-z0-9_-]{20,}'].map((x) => `(?:${x})`).join('|'), 'g');
@@ -175,7 +229,19 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   const dead = [];
   for (const ref of [...supa].slice(0, 3)) { const d = await dohResolve(`${ref}.supabase.co`); meta.requests++; if (d.status === 'nxdomain') dead.push(ref); }
   for (const h of [...endpoints].slice(0, 3)) { const d = await dohResolve(h); meta.requests++; if (d.status === 'nxdomain') add({ id: 'form-dead-backend', cat: 'forms', sev: 'critical', title: `A form posts to a domain that does not exist (${h})`, detail: 'Every submission fails.' }); }
+  // Supabase outside *.supabase.co (self-hosted or custom domain): probe the first base found, keyless, 1 DNS + 2 GETs.
+  const sh = findSupabaseBackends(code);
+  let shDown = null, shUp = null;
+  if (sh.backends.length) {
+    const b = sh.backends[0];
+    const pr = await probeSupabaseBase(b.base, { allowLocal }); meta.requests += pr.requests;
+    meta.supabaseBackend = { base: b.base, kind: b.kind, result: pr.result };
+    if (pr.result === 'down') shDown = { b, pr }; else if (pr.result === 'up') shUp = { b, pr };
+  }
+  if (sh.demoKeyInCode) add({ id: 'secret-supabase-demo-key', cat: 'security', sev: 'critical', title: 'Self-hosted Supabase still uses the demo keys from the official example', detail: 'The anon key in the public code is the demo key from the Supabase self-hosting .env.example. Its JWT secret is public, so anyone can create a service_role key and bypass all security rules. The key is not shown here.' });
+  if (shDown) add({ id: 'selfhosted-backend-offline', cat: 'forms', sev: 'critical', title: `Your backend is offline: the Supabase API at ${shDown.b.host} does not answer`, detail: `The site code talks to Supabase at ${shDown.b.base} (${shDown.b.kind === 'self-hosted' ? 'self-hosted' : 'custom domain, self-hosted or Supabase Cloud'}). ${shDown.pr.reason ? shDown.pr.reason[0].toUpperCase() + shDown.pr.reason.slice(1) + '.' : shDown.pr.checks.map((c) => `${c.path}: ${c.meaning}`).join('; ') + '.'} Sign-ups, logins and forms that need it fail. Checked with 2 GET requests without a key, nothing submitted.` });
   if (dead.length) add({ id: 'backend-offline', cat: 'forms', sev: 'critical', title: 'Your backend is offline: the Supabase project does not exist or is paused', detail: 'The site opens, but sign-ups, forms and anything stored in the database fail. Supabase pauses free projects after 7 days of low activity (supabase.com/docs/guides/platform/free-project-pausing), or the project was deleted. Restore it in the Supabase dashboard. Found by DNS lookup only, nothing was submitted.' });
+  else if (shUp && !supa.size) add({ id: 'supabase-detected', cat: 'security', sev: 'info', title: `Site uses Supabase on ${shUp.b.kind === 'self-hosted' ? 'a self-hosted server' : 'a custom domain'} (${shUp.b.host}), and its API gateway answers`, detail: 'The gateway answered without a key, which proves it is up, not that the database, auth or backups work. Data is safe only if Row Level Security is on for every table. This quick check does not test the database.' });
   else if (supa.size) add({ id: 'supabase-detected', cat: 'security', sev: 'info', title: 'Site uses Supabase with a public anon key (normal)', detail: 'Data is safe only if Row Level Security is on for every table. This quick check does not test the database.' });
   if (fake) add(fake);
 

@@ -3,7 +3,7 @@
   "name": "dev.misharin/ai-site-check",
   "title": "AI Site Check",
   "description": "Free site launch check: dead backends, exposed keys, AI crawlers, llms.txt, sitemap, Webflow limits.",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "websiteUrl": "https://misharin.dev/tools/site-check",
   "remotes": [
     {
@@ -15,7 +15,7 @@
     {
       "registryType": "npm",
       "identifier": "ai-site-check",
-      "version": "0.4.4",
+      "version": "0.4.5",
       "transport": {
         "type": "stdio"
       },

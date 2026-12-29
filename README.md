@@ -10,6 +10,8 @@
 
 CLI and MCP server. Full list of automated checks: https://misharin.dev/tools/checks
 
+**Run it on your preview deployment before merging, not only on production.** See [Check the preview before you ship](#check-the-preview-before-you-ship).
+
 ## Install
 
 | Where | Command |
@@ -125,18 +127,20 @@ Active form tests run only against the local fixture (`fixture/server.mjs`); on 
 
 ## GitHub Action
 
-Run the check in CI, get the score in the job summary and fail the build on high severity issues.
+Run it on your preview deployment before merging, not only on production. The check gets the score into the job summary and fails the build on high severity issues.
 
 ```yaml
 - uses: kenblack322/ai-site-check@v1
   with:
     url: https://your-preview-or-prod-url.com
     # mode: quick            quick (default) or full (headless browser, slower)
-    # fail-on: high          none | high | medium
+    # fail-on: high          none | high (critical and high) | medium
+    # ignore: noindex        finding ids left out of the gate and the counts (score unchanged)
+    # wait-seconds: '60'     wait for a fresh deployment to answer, 0 (default) means no wait
     # comment: 'true'        sticky PR comment, needs permissions: pull-requests: write
 ```
 
-Outputs: `score`, `issues-count`, `high-count`, `report-path` (full mode). To keep the HTML report from a full scan, add a follow-up step:
+`url` takes any expression, so a URL from an earlier step or from the event payload works. Outputs: `score`, `issues-count`, `high-count`, `report-path` (full mode). To keep the HTML report from a full scan, add a follow-up step:
 
 ```yaml
 - id: check
@@ -147,4 +151,66 @@ Outputs: `score`, `issues-count`, `high-count`, `report-path` (full mode). To ke
   with: { name: site-check-report, path: '${{ steps.check.outputs.report-path }}' }
 ```
 
-More in [examples/](examples/): check a Vercel or Netlify preview, weekly production check.
+## Check the preview before you ship
+
+In bigger projects you test the build that is about to go live, not the one everyone already sees. Point the check at the preview or staging URL and let it block the merge.
+
+**Vercel preview.** Vercel posts a GitHub deployment status for every deployment. This runs the check when a preview is ready and fails on critical and high issues:
+
+```yaml
+name: site-check-preview
+on:
+  deployment_status:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.event.deployment_status.state == 'success' && startsWith(github.event.deployment_status.environment, 'Preview')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: kenblack322/ai-site-check@v1
+        with:
+          url: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          fail-on: high
+          wait-seconds: '60'
+          ignore: noindex,sitemap-foreign-host,canonical-foreign
+```
+
+Vercel also sends `repository_dispatch` events (`vercel.deployment.success`, URL in `github.event.client_payload.url`). That variant is in [examples/check-on-deploy.yml](examples/check-on-deploy.yml).
+
+**Netlify, Cloudflare Pages and other hosts.** The same `deployment_status` workflow works when the host posts deployment statuses to GitHub (they appear on the repo's Deployments page). Netlify and Cloudflare Pages document commit statuses and check runs instead, so if nothing shows up there, deploy the preview from the workflow and pass its URL: [examples/check-netlify-cloudflare.yml](examples/check-netlify-cloudflare.yml).
+
+**Any staging URL.** Push to a staging branch or run by hand from the Actions tab:
+
+```yaml
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: kenblack322/ai-site-check@v1
+        with: { url: https://staging.example.com, mode: full }
+```
+
+Full file: [examples/check-staging.yml](examples/check-staging.yml). For production on a schedule: [examples/weekly-production.yml](examples/weekly-production.yml).
+
+**Locally.**
+
+```bash
+npx ai-site-check https://my-branch-myteam.vercel.app
+```
+
+**What to ignore on a preview.** Previews are meant to stay out of search, so some findings are correct there and wrong only on production:
+
+| Finding id | Why it shows up on a preview |
+| --- | --- |
+| `noindex` | Vercel adds `X-Robots-Tag: noindex` to preview deployments. Many hosts and staging setups do the same. |
+| `sitemap-foreign-host` | The sitemap lists the production domain, not the preview host. |
+| `canonical-foreign` | Canonical tags point to the production domain (full mode). |
+
+Pass them in `ignore`. Keep checking production without `ignore`, because there a `noindex` is a real launch blocker.
+
+**Protected previews.** Vercel Deployment Protection, password protection or an access gate makes the preview answer 401 or 403, and the check reports the site as down (the job summary says the URL asks for a login). The Action cannot send custom headers yet, so the `x-vercel-protection-bypass` header is not supported. For the check, add the preview domain to Vercel Deployment Protection Exceptions, turn protection off for previews, or check a staging domain without protection.

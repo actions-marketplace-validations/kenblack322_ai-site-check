@@ -1,0 +1,47 @@
+# Netlify and Cloudflare Pages document commit statuses and check runs for GitHub,
+# not deployment statuses. If your repo's Deployments page lists their deploys,
+# the deployment_status pattern from check-on-deploy.yml works as is
+# (drop the Preview filter or match your host's environment name).
+# Otherwise deploy the preview from the workflow and pass its URL to the check.
+# ignore: preview URLs are usually noindex and their sitemap points to production.
+name: site-check-preview
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write   # for comment: 'true'
+
+jobs:
+  netlify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci && npm run build
+      - id: deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: echo "url=$(npx netlify-cli deploy --dir=dist --json | jq -r .deploy_url)" >> "$GITHUB_OUTPUT"
+      - uses: kenblack322/ai-site-check@v1
+        with:
+          url: ${{ steps.deploy.outputs.url }}
+          comment: 'true'
+          ignore: noindex,sitemap-foreign-host,canonical-foreign
+
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci && npm run build
+      - id: deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=example
+      - uses: kenblack322/ai-site-check@v1
+        with:
+          url: ${{ steps.deploy.outputs.deployment-url }}
+          comment: 'true'
+          ignore: noindex,sitemap-foreign-host,canonical-foreign
