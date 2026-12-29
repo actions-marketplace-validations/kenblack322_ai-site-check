@@ -301,6 +301,35 @@
     }
   },
   {
+    "name": "compare_sites",
+    "title": "Compare two sites",
+    "description": "Compares two public websites side by side with the same passive checks as a full site report: launch check score, security, AI crawler access, llms.txt and sitemap. Results the single tools cached in the last 1 to 6 hours are reused, and a check runs fresh only when nothing is cached. Returns a table per check with the winner or equal, an overall score from 0 to 100 for each site, a plain-English summary of the biggest gaps and a link to each full report. Use this when the user asks how their site compares with a competitor, a reference site or an older version; for one site use check_site instead. Passive and read-only: at most 44 requests per comparison (twice a single quick check plus AI crawler check); checks that do not fit come from the cache or are marked not run, and the full report links run them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "description": "First public website domain, e.g. example.com"
+        },
+        "b": {
+          "type": "string",
+          "description": "Second public website domain, e.g. example.org"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ]
+    },
+    "annotations": {
+      "title": "Compare two sites",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "webflow_redirects_validate",
     "title": "Validate and build Webflow 301 redirects",
     "description": "Validates a list of old and new URL pairs (pasted text in CSV, tab, \"old new\" or \"old -> new\" form, or an array of {old, new}) before a Webflow redirect import: loops, chains (flattened by default), duplicate sources, a source of \"/\", external targets, query strings in sources, trailing slashes, and optionally sources that still exist in a sitemap. A rule (prefix, replace, fixed) can fill missing targets. Returns the issue list with line numbers, the cleaned rows and a CSV ready for Webflow's redirect import. Use this when migrating a site to Webflow or cleaning a redirect list; for CMS item CSVs use check_cms_csv instead. Pure computation, no network, input is processed in memory and not stored. Max 1000 lines per call.",

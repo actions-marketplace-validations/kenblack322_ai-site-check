@@ -1,4 +1,4 @@
-// Starts the local MCP server over stdio: initialize, tools/list (14 tools), tools/call check_meta (network, skipped offline) and check_site.
+// Starts the local MCP server over stdio: initialize, tools/list (15 tools), tools/call check_meta (network, skipped offline) and check_site.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
@@ -14,7 +14,7 @@ try {
   ok(init.result?.serverInfo?.name === 'ai-site-check', 'initialize');
   const { result } = await rpc('tools/list');
   const tools = result.tools;
-  ok(tools.length === 14, `tools/list returns 14 tools (${tools.length})`);
+  ok(tools.length === 15, `tools/list returns 15 tools (${tools.length})`);
   const expected = ['check_site', 'check_meta', 'generate_schema', 'webflow_limits', 'ai_crawlers', 'llms_txt', 'check_sitemap', 'llms_full', 'detect_builder', 'supabase_status', 'webflow_redirects_validate', 'check_cms_csv', 'security_check', 'scan_site_full'];
   ok(expected.every((n) => tools.some((t) => t.name === n)), 'all expected tool names present');
   ok(tools.every((t) => t.title && t.annotations && typeof t.annotations.readOnlyHint === 'boolean' && t.description && t.inputSchema), 'every tool has title, annotations, description, inputSchema');

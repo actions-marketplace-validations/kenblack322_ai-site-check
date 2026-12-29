@@ -111,7 +111,7 @@ Tools (14): `check_site`, `scan_site_full`, `check_meta`, `generate_schema`, `we
 
 ### How the local server works
 
-The local server lists the same 13 tools as the hosted server plus `scan_site_full`; the tool list is embedded in the package (`src/remote-tools.json`, refreshed with `node scripts/sync-remote-tools.mjs`), so `tools/list` works offline. `check_site` and `scan_site_full` run on your machine. Every other tool is forwarded to https://misharin.dev/mcp and needs internet access; only the tool arguments you pass (a URL, a CSV, a list of redirects) are sent.
+The local server lists the same 14 tools as the hosted server plus `scan_site_full`; the tool list is embedded in the package (`src/remote-tools.json`, refreshed with `node scripts/sync-remote-tools.mjs`), so `tools/list` works offline. `check_site` and `scan_site_full` run on your machine. Every other tool is forwarded to https://misharin.dev/mcp and needs internet access; only the tool arguments you pass (a URL, a CSV, a list of redirects) are sent.
 
 The MCP tools take no custom headers, and the MCP server ignores `AI_SITE_CHECK_HEADERS`, so bypass secrets and passwords never pass through the model's context. Check a protected preview with the CLI or the GitHub Action instead.
 
