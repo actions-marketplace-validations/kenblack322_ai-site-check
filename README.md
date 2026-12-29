@@ -94,11 +94,11 @@ Local (Claude Code, Cursor, Claude Desktop):
 { "mcpServers": { "site-check": { "command": "npx", "args": ["-y", "ai-site-check", "mcp"] } } }
 ```
 
-Tools (13): `check_site`, `scan_site_full`, `check_meta`, `generate_schema`, `webflow_limits`, `ai_crawlers`, `llms_txt`, `check_sitemap`, `llms_full`, `detect_builder`, `supabase_status`, `webflow_redirects_validate`, `check_cms_csv`.
+Tools (14): `check_site`, `scan_site_full`, `check_meta`, `generate_schema`, `webflow_limits`, `ai_crawlers`, `llms_txt`, `check_sitemap`, `llms_full`, `detect_builder`, `supabase_status`, `security_check`, `webflow_redirects_validate`, `check_cms_csv`.
 
 ### How the local server works
 
-The local server lists the same 12 tools as the hosted server plus `scan_site_full`; the tool list is embedded in the package (`src/remote-tools.json`, refreshed with `node scripts/sync-remote-tools.mjs`), so `tools/list` works offline. `check_site` and `scan_site_full` run on your machine. Every other tool is forwarded to https://misharin.dev/mcp and needs internet access; only the tool arguments you pass (a URL, a CSV, a list of redirects) are sent.
+The local server lists the same 13 tools as the hosted server plus `scan_site_full`; the tool list is embedded in the package (`src/remote-tools.json`, refreshed with `node scripts/sync-remote-tools.mjs`), so `tools/list` works offline. `check_site` and `scan_site_full` run on your machine. Every other tool is forwarded to https://misharin.dev/mcp and needs internet access; only the tool arguments you pass (a URL, a CSV, a list of redirects) are sent.
 
 ## Online
 

@@ -166,26 +166,8 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   if (code.length > maxCodeBytes) { code = html + '\n;\n' + code.slice(-(maxCodeBytes - html.length)); meta.codeTruncated = true; }
 
   const tc = performance.now();
-  const found = new Map();
-  const supa = new Set();
-  // one pass over the code with every pattern combined; each hit is classified afterwards on the short match
-  for (const m of code.matchAll(ALL_CODE_RE)) {
-    const v = m[0];
-    if (v.startsWith('eyJ')) {
-      const p = decodeJwtPayload(v);
-      if (p?.role === 'service_role') found.set('sr', { pat: { id: 'supabase-service-role', label: 'Supabase service_role key (full database access, bypasses all security rules)' }, sev: 'critical', value: v });
-      else if (p?.iss === 'supabase' && p.ref) supa.add(p.ref);
-      continue;
-    }
-    if (v.startsWith('https://')) { supa.add(v.slice(8, 28)); continue; }
-    if (v.startsWith('sb_secret_')) { found.set('sbs', { pat: { id: 'supabase-secret', label: 'Supabase secret key (sb_secret_)' }, sev: 'critical', value: v }); continue; }
-    const pat = SECRET_PATTERNS.find((x) => new RegExp(`^(?:${x.re.source})$`).test(v));
-    if (!pat || found.has(pat.id + v)) continue;
-    let sev = pat.sev;
-    if (pat.id === 'google-key' && /generativelanguage\.googleapis\.com|gemini/i.test(code)) sev = 'high';
-    found.set(pat.id + v, { pat, sev, value: v });
-  }
-  for (const { pat, sev, value } of found.values()) add({ id: `secret-${pat.id}`, cat: 'security', sev, title: pat.label, detail: `Value ${mask(value)} is in the public site code.`, dedupe: `secret-${pat.id}-${value.slice(0, 12)}` });
+  const { found, supa } = findSecrets(code);
+  for (const { pat, sev, value } of found) add({ id: `secret-${pat.id}`, cat: 'security', sev, title: pat.label, detail: `Value ${mask(value)} is in the public site code.`, dedupe: `secret-${pat.id}-${value.slice(0, 12)}` });
   const fake = staticFakeSuccess(code);
   meta.cpuHeavy = Math.round(performance.now() - tc);
 
@@ -217,6 +199,31 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
     for (const f of result.findings) delete f._key;
     return result;
   }
+}
+
+// One pass over public code with every key pattern combined; each hit is classified afterwards on the short match.
+// Returns { found: [{ pat, sev, value }] (deduplicated by pattern and value), supa: Set of Supabase project refs }.
+// Shared with the Worker security check so both report the same keys.
+export function findSecrets(code) {
+  const found = new Map();
+  const supa = new Set();
+  for (const m of code.matchAll(ALL_CODE_RE)) {
+    const v = m[0];
+    if (v.startsWith('eyJ')) {
+      const p = decodeJwtPayload(v);
+      if (p?.role === 'service_role') found.set('sr', { pat: { id: 'supabase-service-role', label: 'Supabase service_role key (full database access, bypasses all security rules)' }, sev: 'critical', value: v });
+      else if (p?.iss === 'supabase' && p.ref) supa.add(p.ref);
+      continue;
+    }
+    if (v.startsWith('https://') && v.endsWith('.supabase.co')) { supa.add(v.slice(8, 28)); continue; }
+    if (v.startsWith('sb_secret_')) { found.set('sbs', { pat: { id: 'supabase-secret', label: 'Supabase secret key (sb_secret_)' }, sev: 'critical', value: v }); continue; }
+    const pat = SECRET_PATTERNS.find((x) => new RegExp(`^(?:${x.re.source})$`).test(v));
+    if (!pat || found.has(pat.id + v)) continue;
+    let sev = pat.sev;
+    if (pat.id === 'google-key' && /generativelanguage\.googleapis\.com|gemini/i.test(code)) sev = 'high';
+    found.set(pat.id + v, { pat, sev, value: v });
+  }
+  return { found: [...found.values()], supa };
 }
 
 function staticFakeSuccess(code) {

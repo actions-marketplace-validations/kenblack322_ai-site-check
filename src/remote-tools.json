@@ -2,7 +2,7 @@
   {
     "name": "check_site",
     "title": "Free website launch check",
-    "description": "Runs a free launch check of a whole public website (list of checks at https://misharin.dev/tools/checks), especially sites built with AI builders (Lovable, Bolt, v0, Replit, Framer AI, Webflow AI, Cursor). Finds what makes a site look unfinished: backend (Supabase) offline, forms that show \"sent\" but send nothing, secret API keys exposed in public code, builder default title, placeholder text, noindex, missing meta and sitemap, consent and analytics problems, invalid JSON-LD, render-blocking scripts. Returns an overall score from 0 to 100 and a list of issues, each with severity and a ready-to-paste fix prompt for the builder. Passive and read-only: nothing is submitted to the site. Use this for a broad overview of a whole site; for one page meta use check_meta, for the sitemap use check_sitemap, for AI bot access per bot use ai_crawlers, for llms.txt validation use llms_txt, and for the Supabase backend only use supabase_status instead.",
+    "description": "Runs a free launch check of a whole public website (list of checks at https://misharin.dev/tools/checks), especially sites built with AI builders (Lovable, Bolt, v0, Replit, Framer AI, Webflow AI, Cursor). Finds what makes a site look unfinished: backend (Supabase) offline, forms that show \"sent\" but send nothing, secret API keys exposed in public code, builder default title, placeholder text, noindex, missing meta and sitemap, consent and analytics problems, invalid JSON-LD, render-blocking scripts. Returns an overall score from 0 to 100 and a list of issues, each with severity and a ready-to-paste fix prompt for the builder. Passive and read-only: nothing is submitted to the site. Use this for a broad overview of a whole site; for one page meta use check_meta, for the sitemap use check_sitemap, for AI bot access per bot use ai_crawlers, for llms.txt validation use llms_txt, for the Supabase backend only use supabase_status, and for exposed files, subdomain takeover and source maps use security_check instead.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -270,6 +270,30 @@
     },
     "annotations": {
       "title": "Is my Supabase project paused or deleted?",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "security_check",
+    "title": "Passive security check",
+    "description": "Runs a passive security check of one public website, made for sites built with Webflow, Lovable, Bolt, v0 or Replit. Checks subdomain takeover (DNS records of the domain and www pointing to an unclaimed GitHub Pages, Heroku, Netlify, S3, Azure and similar site), secret API keys in public code (OpenAI, Anthropic, Stripe, GitHub, Slack, AWS and more, always redacted, never tested), publicly readable .git, .env and .DS_Store files (contents never returned), a public OpenAPI or Swagger file, public source maps, AI endpoints called directly from browser code, version numbers in Server and X-Powered-By headers, and security.txt. Returns findings with severity and a plain-English fix for each. Use this when the user asks whether their site is secure, leaks keys or files, or can be taken over; for the general launch audit use check_site instead. Polite and read-only: about 10 requests at most beyond the homepage, no port scans, no path lists, no payloads, nothing submitted. Tested on 944 live Webflow, Framer, AI-built and other sites in December 2026: 1.6% were flagged and every flag was confirmed on manual review.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Public website domain or URL, e.g. example.com"
+        }
+      },
+      "required": [
+        "url"
+      ]
+    },
+    "annotations": {
+      "title": "Passive security check",
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,

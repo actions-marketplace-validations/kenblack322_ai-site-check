@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "Free website launch checks for Claude Code: 127 checks for sites built with Lovable, Bolt, v0, Webflow, Framer or Cursor.",
-    "version": "0.4.3"
+    "version": "0.4.4"
   },
   "plugins": [
     {
       "name": "site-check",
       "source": "./plugin",
       "description": "Check any website before launch (127 checks: dead backend, fake forms, exposed keys, consent, JSON-LD, images, accessibility) and fix the issues in your code.",
-      "version": "0.4.3",
+      "version": "0.4.4",
       "author": {
         "name": "Iurii Misharin",
         "url": "https://misharin.dev"
