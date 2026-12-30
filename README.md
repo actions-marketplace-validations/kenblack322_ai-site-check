@@ -13,6 +13,8 @@ CLI and MCP server. Full list of automated checks: https://misharin.dev/tools/ch
 
 **Run it on your preview deployment before merging, not only on production.** See [Check the preview before you ship](#check-the-preview-before-you-ship).
 
+**Jump to:** [Install](#install) · [Install in your AI](#install-in-your-ai) · [What it finds](#what-it-finds) · [Use](#use) · [MCP](#mcp) · [GitHub Action](#github-action) · [Preview checks](#check-the-preview-before-you-ship) · [Privacy](#privacy) · [Development](#development)
+
 ## Install
 
 | Where | Command |
