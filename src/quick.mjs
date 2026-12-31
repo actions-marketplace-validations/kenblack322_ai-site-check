@@ -8,7 +8,7 @@ import { enrich } from './report.mjs';
 import { scopedFetch, makeScope } from './headers.mjs';
 import { rawHtmlChecks, validateJsonLd, aiVisibility, llmsTxtLinkCheck, answerReadiness, noindexFor, LLMS_LINK_SAMPLE } from './extra.mjs';
 
-export const QUICK_VERSION = '0.4.8';
+export const QUICK_VERSION = '0.4.9';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;

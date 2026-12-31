@@ -1,6 +1,6 @@
 {
   "name": "ai-site-check",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "Free MCP server and CLI that checks a website before launch: dead backends, broken forms, leaked keys, AI crawler access, llms.txt, sitemap, plus Webflow redirect CSV and CMS CSV validation.",
   "type": "module",
   "bin": {

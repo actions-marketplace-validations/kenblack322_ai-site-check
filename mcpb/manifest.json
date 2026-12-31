@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "ai-site-check",
   "display_name": "AI Site Check",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "Check any website before launch: dead backend, fake forms, exposed keys, consent, JSON-LD and more.",
   "long_description": "Free launch check with 127 automated checks (full list: https://misharin.dev/tools/checks), built for sites made with Lovable, Bolt, v0, Replit, Framer AI, Webflow or Cursor. Finds a paused Supabase backend, forms that show success but send nothing, secret API keys in public code, builder defaults, missing meta and sitemap, invalid JSON-LD, render-blocking scripts and consent problems. Each issue comes with a fix prompt for your builder. Read-only: nothing is ever submitted to the site.",
   "author": {

@@ -3,7 +3,7 @@
   "name": "dev.misharin/ai-site-check",
   "title": "AI Site Check",
   "description": "Check a site before launch: dead backends, leaked keys, AI crawlers, Webflow redirect and CMS CSVs.",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "websiteUrl": "https://misharin.dev/tools/site-check",
   "remotes": [
     {
@@ -15,7 +15,7 @@
     {
       "registryType": "npm",
       "identifier": "ai-site-check",
-      "version": "0.4.8",
+      "version": "0.4.9",
       "transport": {
         "type": "stdio"
       },
