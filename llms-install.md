@@ -1,6 +1,6 @@
 # Install ai-site-check in Cline
 
-ai-site-check is a read-only MCP server with 11 tools for checking sites (meta tags, sitemap, llms.txt, AI crawlers, schema, Webflow limits). No API key or environment variables are needed.
+ai-site-check is a read-only MCP server for checking a website before launch. The remote server has 14 tools (launch check, meta tags, sitemap, llms.txt, AI crawlers, schema, security, builder detection, Supabase status, site comparison, Webflow limits, Webflow redirect CSV and CMS CSV validation); the local server has 15, the same 14 plus `scan_site_full`. No API key or environment variables are needed.
 
 ## Option 1: remote server (recommended)
 

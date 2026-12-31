@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
   "name": "dev.misharin/ai-site-check",
   "title": "AI Site Check",
-  "description": "Free site launch check: dead backends, exposed keys, AI crawlers, llms.txt, sitemap, Webflow limits.",
+  "description": "Check a site before launch: dead backends, leaked keys, AI crawlers, Webflow redirect and CMS CSVs.",
   "version": "0.4.6",
   "websiteUrl": "https://misharin.dev/tools/site-check",
   "remotes": [

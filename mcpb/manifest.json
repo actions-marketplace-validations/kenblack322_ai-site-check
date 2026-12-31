@@ -25,7 +25,12 @@
     "launch",
     "lovable",
     "webflow",
-    "accessibility"
+    "accessibility",
+    "webflow-cms",
+    "redirects",
+    "csv",
+    "sitemap",
+    "mcp"
   ],
   "server": {
     "type": "node",
@@ -84,12 +89,20 @@
       "description": "Is my Supabase project paused or deleted? (forwarded to the hosted server)."
     },
     {
+      "name": "security_check",
+      "description": "Passive security check: subdomain takeover, exposed keys and files, source maps (forwarded to the hosted server)."
+    },
+    {
+      "name": "compare_sites",
+      "description": "Compare two websites side by side (forwarded to the hosted server)."
+    },
+    {
       "name": "webflow_redirects_validate",
-      "description": "Validate and build Webflow 301 redirects (forwarded to the hosted server)."
+      "description": "Validate a Webflow 301 redirect CSV before import and build a clean one (forwarded to the hosted server)."
     },
     {
       "name": "check_cms_csv",
-      "description": "Check a CSV before Webflow CMS import (forwarded to the hosted server)."
+      "description": "Find Webflow CMS CSV import errors before you import (forwarded to the hosted server)."
     }
   ],
   "compatibility": {

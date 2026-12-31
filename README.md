@@ -1,6 +1,8 @@
 # ai-site-check
 
-**Free launch check for sites built with Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor. Finds the dead backend, the form that sends nothing and the leaked API key before your customers do.**
+**Free MCP server and CLI that checks a website before launch: dead backends, broken forms, leaked keys, AI crawler access, llms.txt, sitemap, plus Webflow redirect CSV and CMS CSV validation.**
+
+Built for sites made with Lovable, Bolt, v0, Replit, Framer AI, Webflow or Cursor, and works on any public site. It is also an MCP tool for Webflow redirects and CMS import: `webflow_redirects_validate` checks a 301 redirect CSV for loops, chains and duplicates before a Webflow import and returns a clean CSV, and `check_cms_csv` finds Webflow CMS CSV import errors (missing Name, bad slugs, wrong field formats, plan limits) before you import. See [Webflow tools](#webflow-tools).
 
 [![npm](https://img.shields.io/npm/v/ai-site-check)](https://www.npmjs.com/package/ai-site-check) [![license: MIT](https://img.shields.io/npm/l/ai-site-check)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/kenblack322/ai-site-check?style=flat)](https://github.com/kenblack322/ai-site-check/stargazers) [![Glama](https://glama.ai/mcp/servers/kenblack322/ai-site-check/badges/score.svg)](https://glama.ai/mcp/servers/kenblack322/ai-site-check) [![mcptry](https://mcptry.com/badge/dev.misharin/ai-site-check)](https://mcptry.com/servers/dev.misharin/ai-site-check)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-kenblack322-ai-site-check-5f3d69dd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-kenblack322-ai-site-check-5f3d69dd)
@@ -13,7 +15,7 @@ CLI and MCP server. Full list of automated checks: https://misharin.dev/tools/ch
 
 **Run it on your preview deployment before merging, not only on production.** See [Check the preview before you ship](#check-the-preview-before-you-ship).
 
-**Jump to:** [Install](#install) · [Install in your AI](#install-in-your-ai) · [What it finds](#what-it-finds) · [Use](#use) · [MCP](#mcp) · [GitHub Action](#github-action) · [Preview checks](#check-the-preview-before-you-ship) · [Privacy](#privacy) · [Development](#development)
+**Jump to:** [Install](#install) · [Install in your AI](#install-in-your-ai) · [What it finds](#what-it-finds) · [Use](#use) · [MCP](#mcp) · [MCP tools](#mcp-tools) · [Webflow tools](#webflow-tools) · [GitHub Action](#github-action) · [Preview checks](#check-the-preview-before-you-ship) · [Privacy](#privacy) · [Development](#development)
 
 ## Install
 
@@ -27,7 +29,7 @@ CLI and MCP server. Full list of automated checks: https://misharin.dev/tools/ch
 
 ## Install in your AI
 
-The remote server `https://misharin.dev/mcp` is free, read-only, needs no API key and no sign-in (Streamable HTTP, 11 tools).
+The remote server `https://misharin.dev/mcp` is free, read-only, needs no API key and no sign-in (Streamable HTTP, 14 tools). The local server (`npx -y ai-site-check mcp`) has 15: the same 14 plus `scan_site_full`. All tools are listed in [MCP tools](#mcp-tools).
 
 [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=ai-site-check&config=eyJ1cmwiOiJodHRwczovL21pc2hhcmluLmRldi9tY3AifQ%3D%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522ai-site-check%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fmisharin.dev%252Fmcp%2522%257D)
 
@@ -109,11 +111,41 @@ Local (Claude Code, Cursor, Claude Desktop):
 { "mcpServers": { "site-check": { "command": "npx", "args": ["-y", "ai-site-check", "mcp"] } } }
 ```
 
-Tools (14): `check_site`, `scan_site_full`, `check_meta`, `generate_schema`, `webflow_limits`, `ai_crawlers`, `llms_txt`, `check_sitemap`, `llms_full`, `detect_builder`, `supabase_status`, `security_check`, `webflow_redirects_validate`, `check_cms_csv`.
+### MCP tools
+
+The hosted server at `https://misharin.dev/mcp` has 14 tools. The local server has 15: the same 14 plus `scan_site_full`. All are read-only.
+
+| Tool | What it does | Web version |
+| --- | --- | --- |
+| `check_site` | Checks a website before launch: score from 0 to 100 and a list of issues, each with a fix prompt for your builder | [Free website check before launch](https://misharin.dev/tools/site-check) |
+| `scan_site_full` | Local server only. Full scan of all pages in a real browser: mobile layout, broken links and buttons, accessibility (axe), speed. Falls back to the quick check when no browser is installed | none, runs on your machine |
+| `check_meta` | Checks the SEO meta tags, Open Graph and Twitter card of one page | [Open Graph and meta tag tester](https://misharin.dev/tools/og-preview) |
+| `generate_schema` | Creates JSON-LD schema markup to paste into Webflow or any site head | [JSON-LD schema generator](https://misharin.dev/tools/schema-generator) |
+| `webflow_limits` | Looks up Webflow CMS limits per plan and other Webflow limits, each with an official source | [Webflow limits per plan](https://misharin.dev/webflow/limits) |
+| `ai_crawlers` | Shows whether GPTBot, ClaudeBot, PerplexityBot and other AI bots may crawl a site | [AI crawler checker](https://misharin.dev/tools/ai-crawler-checker) |
+| `llms_txt` | Validates a site's llms.txt against the llmstxt.org format | [llms.txt generator](https://misharin.dev/tools/llms-txt-generator) |
+| `check_sitemap` | Validates an XML sitemap and samples its URLs for 404s, redirects and noindex | [XML sitemap validator](https://misharin.dev/tools/sitemap-validator) |
+| `llms_full` | Generates an llms-full.txt from the pages in a site's sitemap | [llms-full.txt generator](https://misharin.dev/tools/llms-full-txt-generator) |
+| `detect_builder` | Tells what website builder, CMS or framework a site is made with and shows the evidence | [Website builder detector](https://misharin.dev/tools/website-builder-detector) |
+| `supabase_status` | Tests whether the Supabase project behind a site is paused or deleted | [Supabase paused project checker](https://misharin.dev/tools/supabase-project-checker) |
+| `security_check` | Passive security check: subdomain takeover, exposed keys, readable .git and .env files, source maps | [Website security check](https://misharin.dev/tools/security-check) |
+| `compare_sites` | Compares two websites side by side with the same passive checks | [Compare two websites](https://misharin.dev/tools/compare-sites) |
+| `webflow_redirects_validate` | Validates a Webflow 301 redirect CSV before import and returns a clean CSV | [Webflow 301 redirect CSV builder](https://misharin.dev/tools/webflow-redirects) |
+| `check_cms_csv` | Finds Webflow CMS CSV import errors before you import | [Webflow CMS CSV import checker](https://misharin.dev/tools/webflow-cms-csv-validator) |
+
+### Webflow tools
+
+Three tools are made for Webflow work. They take pasted text, so they also work in chat clients that cannot read files.
+
+- **`webflow_redirects_validate`**: validates old and new URL pairs before a Webflow redirect import. Finds loops, chains (flattened by default), duplicate sources, a source of `/`, external targets, query strings in sources and trailing slashes, and can flag old paths that still exist in the sitemap. Returns the issues with line numbers and a CSV ready for Webflow's redirect import. Example prompt: *"Validate these 301 redirects for a Webflow import and give me the CSV: /old-blog/post-1 to /blog/post-1, /about-us to /about"*. Web version: [Webflow 301 redirect CSV builder](https://misharin.dev/tools/webflow-redirects).
+- **`check_cms_csv`**: checks a CSV before a Webflow CMS import: missing Name, invalid or duplicate slugs, ragged rows, duplicate headers, broken encoding, switch, date, color, number, email, link and option formats, rich text tags Webflow strips, and plan limits for items, fields and references. Example prompt: *"Check this CSV for Webflow CMS import errors against the Starter plan limits"* followed by the CSV. Web version: [Webflow CMS CSV import checker](https://misharin.dev/tools/webflow-cms-csv-validator).
+- **`webflow_limits`**: looks up Webflow limits by keyword and plan (CMS items, collections, fields, locales, Data API rate limits, custom code and upload sizes), each with its official source URL and check date. Example prompt: *"How many CMS items and collections does each Webflow plan allow?"*. Web version: [Webflow limits per plan](https://misharin.dev/webflow/limits).
+
+The redirect and CSV input is processed in memory for the call and is not stored.
 
 ### How the local server works
 
-The local server lists the same 14 tools as the hosted server plus `scan_site_full`; the tool list is embedded in the package (`src/remote-tools.json`, refreshed with `node scripts/sync-remote-tools.mjs`), so `tools/list` works offline. `check_site` and `scan_site_full` run on your machine. Every other tool is forwarded to https://misharin.dev/mcp and needs internet access; only the tool arguments you pass (a URL, a CSV, a list of redirects) are sent.
+The local server lists the same 14 tools as the hosted server plus `scan_site_full` (15 in total); the tool list is embedded in the package (`src/remote-tools.json`, refreshed with `node scripts/sync-remote-tools.mjs`), so `tools/list` works offline. `check_site` and `scan_site_full` run on your machine. Every other tool is forwarded to https://misharin.dev/mcp and needs internet access; only the tool arguments you pass (a URL, a CSV, a list of redirects) are sent.
 
 The MCP tools take no custom headers, and the MCP server ignores `AI_SITE_CHECK_HEADERS`, so bypass secrets and passwords never pass through the model's context. Check a protected preview with the CLI or the GitHub Action instead.
 
