@@ -1,15 +1,26 @@
-# ai-site-check
+<p align="right">English · <a href="https://github.com/kenblack322/ai-site-check/blob/main/README.zh-CN.md">简体中文</a></p>
 
-**Free MCP server and CLI that checks a website before launch: dead backends, broken forms, leaked keys, AI crawler access, llms.txt, sitemap, plus Webflow redirect CSV and CMS CSV validation.**
+<p align="center">
+  <a href="https://github.com/kenblack322/ai-site-check">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/kenblack322/ai-site-check/main/assets/brand/logo-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/kenblack322/ai-site-check/main/assets/brand/logo-light.svg">
+      <img alt="AI Site Check" src="https://raw.githubusercontent.com/kenblack322/ai-site-check/main/assets/brand/logo-light.svg" width="446" height="80">
+    </picture>
+  </a>
+</p>
 
-Built for sites made with Lovable, Bolt, v0, Replit, Framer AI, Webflow or Cursor, and works on any public site. It is also an MCP tool for Webflow redirects and CMS import: `webflow_redirects_validate` checks a 301 redirect CSV for loops, chains and duplicates before a Webflow import and returns a clean CSV, and `check_cms_csv` finds Webflow CMS CSV import errors (missing Name, bad slugs, wrong field formats, plan limits) before you import. See [Webflow tools](#webflow-tools).
+<p align="center"><b>Free MCP server and CLI that checks a website before launch: dead backends, broken forms, leaked keys, AI crawler access, llms.txt, sitemap, plus Webflow redirect CSV and CMS CSV validation.</b></p>
+
+<p align="center">
+  <img alt="npx ai-site-check example.com --quick: real terminal output with score and issues" src="https://raw.githubusercontent.com/kenblack322/ai-site-check/main/assets/readme/cli-demo.gif" width="900">
+</p>
 
 [![npm](https://img.shields.io/npm/v/ai-site-check)](https://www.npmjs.com/package/ai-site-check) [![license: MIT](https://img.shields.io/npm/l/ai-site-check)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/kenblack322/ai-site-check?style=flat)](https://github.com/kenblack322/ai-site-check/stargazers) [![Glama](https://glama.ai/mcp/servers/kenblack322/ai-site-check/badges/score.svg)](https://glama.ai/mcp/servers/kenblack322/ai-site-check) [![mcptry](https://mcptry.com/badge/dev.misharin/ai-site-check)](https://mcptry.com/servers/dev.misharin/ai-site-check)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-kenblack322-ai-site-check-5f3d69dd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-kenblack322-ai-site-check-5f3d69dd)
 [![AI Site Check MCP on mcprush](https://mcprush.com/badge/ai-site-check-mcp/compact.svg)](https://mcprush.com/to/ai-site-check-mcp?ref=badge)
 
-
-![ai-site-check quick check on a test site with planted problems](docs/demo.gif)
+Built for sites made with Lovable, Bolt, v0, Replit, Framer AI, Webflow or Cursor, and works on any public site. It is also an MCP tool for Webflow redirects and CMS import: `webflow_redirects_validate` checks a 301 redirect CSV for loops, chains and duplicates before a Webflow import and returns a clean CSV, and `check_cms_csv` finds Webflow CMS CSV import errors (missing Name, bad slugs, wrong field formats, plan limits) before you import. See [Webflow tools](#webflow-tools).
 
 CLI and MCP server. Full list of automated checks: https://misharin.dev/tools/checks
 
@@ -180,6 +191,8 @@ npm test   # quick check + full scanner against local fixture sites
 ```
 
 Active form tests run only against the local fixture (`fixture/server.mjs`); on real sites the scanner is passive and never submits forms.
+
+Conformance test suite: [conformance/](conformance/README.md)
 
 ## GitHub Action
 
