@@ -1,0 +1,51 @@
+{
+  "suite": "ai-readiness-conformance",
+  "version": "1.0.0",
+  "generator": "conformance/generate.mjs",
+  "license": "CC0-1.0",
+  "total": 1614,
+  "handwritten": 57,
+  "categories": {
+    "robots_txt": {
+      "cases": 900,
+      "handwritten": 24,
+      "tasks": {
+        "access": 858,
+        "sitemaps": 42
+      }
+    },
+    "llms_txt": {
+      "cases": 128,
+      "handwritten": 8,
+      "tasks": {
+        "file": 128
+      }
+    },
+    "sitemap": {
+      "cases": 111,
+      "handwritten": 6,
+      "tasks": {
+        "file": 111
+      }
+    },
+    "page_meta": {
+      "cases": 245,
+      "handwritten": 8,
+      "tasks": {
+        "noindex": 82,
+        "canonical": 22,
+        "jsonld": 84,
+        "og": 57
+      }
+    },
+    "answer_readiness": {
+      "cases": 230,
+      "handwritten": 11,
+      "tasks": {
+        "question_heading": 86,
+        "direct_answer": 69,
+        "page": 75
+      }
+    }
+  }
+}

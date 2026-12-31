@@ -62,13 +62,18 @@ export function isTrackingHit(url) {
 }
 
 // ---------- JSON-LD ----------
+// Properties Google lists as required for its rich results. Article, NewsArticle, BlogPosting and Organization have
+// no required properties in Google's documentation, only recommended ones (RECOMMENDED, reported as low severity).
 const REQUIRED = {
-  Article: [['headline'], ['image'], ['datePublished']], BlogPosting: [['headline'], ['image'], ['datePublished']], NewsArticle: [['headline'], ['image'], ['datePublished']], TechArticle: [['headline']],
-  Organization: [['name'], ['url']], LocalBusiness: [['name'], ['address']], Person: [['name']], WebSite: [['name'], ['url']],
+  LocalBusiness: [['name'], ['address']], WebSite: [['name'], ['url']],
   Product: [['name'], ['offers', 'review', 'aggregateRating']], Offer: [['price', 'priceSpecification']],
   FAQPage: [['mainEntity']], BreadcrumbList: [['itemListElement']], Event: [['name'], ['startDate'], ['location']],
   SoftwareApplication: [['name'], ['offers', 'aggregateRating']], WebApplication: [['name']], VideoObject: [['name'], ['thumbnailUrl'], ['uploadDate']],
   Recipe: [['name'], ['image']], JobPosting: [['title'], ['datePosted'], ['description'], ['hiringOrganization']],
+};
+const RECOMMENDED = {
+  Article: ['headline', 'image', 'datePublished'], BlogPosting: ['headline', 'image', 'datePublished'], NewsArticle: ['headline', 'image', 'datePublished'], TechArticle: ['headline'],
+  Organization: ['name', 'url'], Person: ['name'],
 };
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
 export function validateJsonLd(blocks, pageText = '') {
@@ -88,6 +93,7 @@ export function validateJsonLd(blocks, pageText = '') {
       const t = [].concat(n['@type'])[0];
       types.push(t);
       for (const alts of REQUIRED[t] || []) if (!alts.some((k) => n[k] !== undefined && n[k] !== '' && !(Array.isArray(n[k]) && !n[k].length))) issues.push({ sev: 'medium', id: 'jsonld-incomplete', msg: `${t} is missing "${alts.join('" or "')}", required for Google rich results.` });
+      for (const k of RECOMMENDED[t] || []) if (n[k] === undefined || n[k] === '' || (Array.isArray(n[k]) && !n[k].length)) issues.push({ sev: 'low', id: 'jsonld-recommended', msg: `${t} has no "${k}", a property Google recommends (not required).` });
       for (const k of ['datePublished', 'dateModified', 'startDate', 'endDate', 'uploadDate', 'datePosted']) if (typeof n[k] === 'string' && !ISO_DATE.test(n[k])) issues.push({ sev: 'medium', id: 'jsonld-incomplete', msg: `${t}.${k} "${n[k].slice(0, 30)}" is not an ISO 8601 date (use 2026-12-27).` });
       for (const k of ['url', 'logo', 'image']) { const v = typeof n[k] === 'string' ? n[k] : n[k]?.url; if (typeof v === 'string' && v && !/^https?:\/\//.test(v)) issues.push({ sev: 'low', id: 'jsonld-incomplete', msg: `${t}.${k} should be an absolute URL (${v.slice(0, 50)}).` }); }
       if (t === 'FAQPage' && Array.isArray(n.mainEntity)) {
@@ -108,6 +114,29 @@ export function validateJsonLd(blocks, pageText = '') {
 
 // ---------- raw HTML checks (no browser) ----------
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, 'i'))?.[1] ?? null;
+
+// ---------- noindex (Google robots meta tag and X-Robots-Tag specification) ----------
+// "none" equals "noindex, nofollow". Meta tags named "robots" or the bot's own name apply, all of them combined.
+// In X-Robots-Tag a "name: directives" part applies only to that crawler, until the next named part.
+const VALUE_DIRECTIVES = new Set(['max-snippet', 'max-image-preview', 'max-video-preview', 'unavailable_after']);
+export const isNoindexDirective = (value) => String(value || '').toLowerCase().split(',').some((d) => ['noindex', 'none'].includes(d.trim()));
+export function noindexFor({ html = '', xRobotsTag = '', bot = 'googlebot' } = {}) {
+  const b = String(bot).toLowerCase();
+  const h = String(html || '');
+  const head = h.slice(0, (h.search(/<\/head>/i) + 1) || 60000);
+  for (const m of head.matchAll(/<meta\b[^>]{0,2000}>/gi)) {
+    const name = (attr(m[0], 'name') || '').trim().toLowerCase();
+    if ((name === 'robots' || name === b) && isNoindexDirective(attr(m[0], 'content'))) return { noindex: true, source: 'meta' };
+  }
+  let scope = null;
+  for (const raw of String(xRobotsTag || '').toLowerCase().split(',')) {
+    let d = raw.trim();
+    const m = /^([a-z0-9_.-]{1,60})\s*:\s*(.*)$/.exec(d);
+    if (m && !VALUE_DIRECTIVES.has(m[1])) { scope = m[1]; d = m[2].trim(); }
+    if ((scope === null || scope === b) && (d === 'noindex' || d === 'none')) return { noindex: true, source: 'header' };
+  }
+  return { noindex: false, source: null };
+}
 export function rawHtmlChecks(html) {
   const out = [];
   const head = html.slice(0, (html.search(/<\/head>/i) + 1) || 60000);
@@ -218,10 +247,27 @@ export const AI_TRAINING_BOTS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBo
 // Does robots.txt let this user agent fetch the path? Groups for the exact agent win over "*".
 // robotsDecision also says WHY: which group applied ("agent" = its own group, "wildcard" = the * group, "none" = no group),
 // the matching rule and the effective rules, so reports can quote the line that blocks a bot.
+// RFC 9309 2.2.2: before matching, non-ASCII octets are percent-encoded, %XX hex is uppercased and percent-encoded
+// unreserved characters (A-Z a-z 0-9 - . _ ~) are decoded. Applied to the path and to every rule pattern.
+const HEX2 = /^[0-9A-Fa-f]{2}$/;
+export function robotsNormalize(s) {
+  const b = new TextEncoder().encode(String(s));
+  let r = '';
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i];
+    if (c === 37 && i + 2 < b.length && HEX2.test(String.fromCharCode(b[i + 1], b[i + 2]))) {
+      const v = parseInt(String.fromCharCode(b[i + 1], b[i + 2]), 16);
+      r += /[A-Za-z0-9\-._~]/.test(String.fromCharCode(v)) ? String.fromCharCode(v) : '%' + v.toString(16).toUpperCase().padStart(2, '0');
+      i += 2;
+    } else r += c >= 128 ? '%' + c.toString(16).toUpperCase() : String.fromCharCode(c);
+  }
+  return r;
+}
 export function robotsDecision(txt, agent, path = '/') {
   const groups = [];
   let cur = null, lastAgent = false;
-  for (const raw of String(txt || '').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+  // EOL is CR, LF or CRLF (RFC 9309 2.2)
+  for (const raw of String(txt || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)) {
     const line = raw.replace(/#.*/, '').trim();
     const ci = line.indexOf(':');
     if (ci < 1 || !/^[a-z-]+$/i.test(line.slice(0, ci).trim())) continue;
@@ -233,11 +279,16 @@ export function robotsDecision(txt, agent, path = '/') {
   const wild = groups.filter((g) => g.agents.includes('*'));
   const source = mine.length ? 'agent' : wild.length ? 'wildcard' : 'none';
   const rules = (mine.length ? mine : wild).flatMap((g) => g.rules);
-  let best = null;
+  // RFC 9309 2.2.2: /robots.txt itself is implicitly allowed
+  if (path === '/robots.txt') return { allowed: true, source, rule: null, rules };
+  const np = robotsNormalize(path);
+  let best = null, bestLen = -1;
   for (const r of rules) {
     if (!r.path) continue;
-    const re = new RegExp('^' + r.path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
-    if (re.test(path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+    const p = robotsNormalize(r.path);
+    const re = new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
+    // most specific = most octets of the normalized (ASCII) pattern; on a tie Allow wins
+    if (re.test(np) && (!best || p.length > bestLen || (p.length === bestLen && r.allow))) { best = r; bestLen = p.length; }
   }
   return { allowed: !best || best.allow, source, rule: best, rules };
 }
@@ -260,10 +311,13 @@ export function aiVisibility({ html = '', text = '', robotsTxt = null, llmsTxt =
   else {
     const l = llmsTxt.trim();
     const probs = [];
-    if (!/^# \S/m.test(l)) probs.push('no H1 title');
-    if (!/\]\([^)]{1,500}\)|https?:\/\/\S/.test(l)) probs.push('no links');
-    if (/<html|<!doctype/i.test(l.slice(0, 300))) probs.length = 0, probs.push('serves an HTML page instead of Markdown');
+    // llmstxt.org: the H1 with the site or project name comes first (the only required section)
+    if (!/^# \S/.test(l)) probs.push(/^# \S/m.test(l) ? 'H1 title is not the first line' : 'no H1 title');
+    const html = /<html|<!doctype/i.test(l.slice(0, 300));
+    if (html) probs.length = 0, probs.push('serves an HTML page instead of Markdown');
     if (probs.length) out.push({ id: 'llms-txt-malformed', cat: 'seo', sev: 'low', title: `llms.txt is incomplete (${probs.join(', ')})`, detail: 'Expected format: "# Site name", a "> one-line summary", then "## Sections" with [title](url): description links.' });
+    // file lists are optional in the format, so a file without links is valid: advice, not a format error
+    if (!html && !/\]\([^)]{1,500}\)|https?:\/\/\S/.test(l)) out.push({ id: 'llms-txt-no-links', cat: 'seo', sev: 'info', title: 'llms.txt lists no pages', detail: 'The file is valid without links, but AI agents use llms.txt to find the pages that matter. Add "## Section" headings with "- [Page name](https://...): what it covers" lines for your key pages.' });
     if (!/<html|<!doctype/i.test(l.slice(0, 300))) out.push(...llmsTxtFormat(l));
   }
   // hidden instructions for AI (prompt injection)
@@ -308,7 +362,8 @@ export function aiVisibility({ html = '', text = '', robotsTxt = null, llmsTxt =
 // ---------- llms.txt format (llmstxt.org): list items, descriptions, length, links that answer ----------
 export const LLMS_MANY_LINKS = 80;
 export const LLMS_LINK_SAMPLE = 20;
-const LLMS_LINK = /^\[([^\]\n]{0,500})\]\(([^()\s]{0,2000})\)(.*)$/;
+// [name](url) or [name](url "title"): a Markdown link may carry a title after the URL
+const LLMS_LINK = /^\[([^\]\n]{0,500})\]\(([^()\s]{0,2000})(?:\s{1,10}(?:"[^"\n]{0,500}"|'[^'\n]{0,500}'))?\)(.*)$/;
 
 // Parse the H2 file lists. Returns list items with line numbers; link items carry name, url and the text after the link.
 export function parseLlmsLists(txt) {

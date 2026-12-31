@@ -6,7 +6,7 @@ import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask, f
 import { parseRobots, makeCollector, trunc, UA_TOKEN, htmlToText } from './util.mjs';
 import { enrich } from './report.mjs';
 import { scopedFetch, makeScope } from './headers.mjs';
-import { rawHtmlChecks, validateJsonLd, aiVisibility, llmsTxtLinkCheck, answerReadiness, LLMS_LINK_SAMPLE } from './extra.mjs';
+import { rawHtmlChecks, validateJsonLd, aiVisibility, llmsTxtLinkCheck, answerReadiness, noindexFor, LLMS_LINK_SAMPLE } from './extra.mjs';
 
 export const QUICK_VERSION = '0.4.8';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
@@ -172,8 +172,7 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   if (!vals.description) add({ id: 'meta-description-missing', cat: 'seo', sev: 'medium', title: 'Homepage has no meta description' });
   if (!vals.ogImage) add({ id: 'og-image-missing', cat: 'seo', sev: 'medium', title: 'No social preview image (og:image)', detail: 'Links shared in WhatsApp, Slack, LinkedIn or X show no picture.' });
   else if (!/^https?:\/\//i.test(vals.ogImage)) add({ id: 'og-image-relative', cat: 'seo', sev: 'medium', title: 'og:image is a relative URL', detail: `${trunc(vals.ogImage, 80)}. Most link previews need an absolute https URL.` });
-  const robotsMeta = metaContent(head, 'robots') || '';
-  if (/noindex/i.test(robotsMeta) || /noindex/i.test(home.headers['x-robots-tag'] || '')) add({ id: 'noindex', cat: 'seo', sev: 'critical', title: 'Homepage tells search engines not to index it (noindex)', detail: 'Google and AI search will not show the site.' });
+  if (noindexFor({ html: head, xRobotsTag: home.headers['x-robots-tag'] || '' }).noindex) add({ id: 'noindex', cat: 'seo', sev: 'critical', title: 'Homepage tells search engines not to index it (noindex)', detail: 'Google and AI search will not show the site.' });
   if (!/<meta[^>]+name=["']viewport/i.test(head)) add({ id: 'no-viewport', cat: 'mobile', sev: 'high', title: 'No mobile viewport tag', detail: 'Phones render the desktop layout zoomed out.' });
   if (!/<html[^>]+lang=/i.test(html.slice(0, 2000))) add({ id: 'no-lang', cat: 'a11y', sev: 'low', title: 'Page language is not set (<html lang>)' });
   if (home.url.startsWith('http:')) add({ id: 'no-https', cat: 'security', sev: 'high', title: 'Site is served over plain http' });
@@ -272,7 +271,7 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   // sitemap
   const sm = robots.sitemaps[0] || `${origin}/sitemap.xml`;
   const smr = await get(sm, { timeout: 6000 }); meta.requests++;
-  if (smr.status !== 200 || !/<urlset|<sitemapindex/i.test(smr.body)) add({ id: 'no-sitemap', cat: 'seo', sev: 'low', title: 'No sitemap.xml', detail: 'Search engines find new pages slower.' });
+  if (smr.status !== 200 || !/<([A-Za-z_][\w.-]{0,40}:)?(urlset|sitemapindex)[\s>]/.test(smr.body)) add({ id: 'no-sitemap', cat: 'seo', sev: 'low', title: 'No sitemap.xml', detail: 'Search engines find new pages slower.' });
 
   return finish();
 

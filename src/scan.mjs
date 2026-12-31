@@ -6,7 +6,7 @@ import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.
 import { createHash } from 'node:crypto';
 import { makeScope, scopedFetch } from './headers.mjs';
 import { promises as dnsp } from 'node:dns';
-import { collectExtra, keyboardAudit, extraFindings, detectCmp, isTrackingHit, rawHtmlChecks, aiVisibility, llmsTxtLinkCheck, answerReadiness } from './extra.mjs';
+import { collectExtra, keyboardAudit, extraFindings, detectCmp, isTrackingHit, rawHtmlChecks, aiVisibility, llmsTxtLinkCheck, answerReadiness, isNoindexDirective } from './extra.mjs';
 import { PLACEHOLDER_PATTERNS, STOCK_NAMES, FAKE_COMPANIES, STOCK_AVATAR_HOSTS, TESTIMONIAL_HEADING, BIG_BRANDS, SOCIAL_ROOTS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, decodeJwt, mask } from './patterns.mjs';
 
 const NOT_FOUND_TEXT = /\b404\b.{0,80}(not found|doesn't exist|does not exist)|page not found|oops! page not found|this page could not be found|we couldn't find (that|this) page/i;
@@ -48,8 +48,8 @@ export async function scanSite(startUrl, opts = {}) {
   const smCandidates = [...new Set([...robots.sitemaps, finalOrigin + '/sitemap.xml'])].slice(0, 2);
   for (const sm of smCandidates) {
     const r = await politeFetch(sm, { accept: 'application/xml' }); meta.requests++;
-    if (r.status === 200 && /<(urlset|sitemapindex)/i.test(r.body)) {
-      sitemapUrls = [...r.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]);
+    if (r.status === 200 && /<([A-Za-z_][\w.-]{0,40}:)?(urlset|sitemapindex)[\s>]/.test(r.body)) {
+      sitemapUrls = [...r.body.matchAll(/<(?:[A-Za-z_][\w.-]{0,40}:)?loc>\s*([^<\s]+)\s*<\/(?:[A-Za-z_][\w.-]{0,40}:)?loc>/gi)].map((m) => m[1]);
       const foreign = sitemapUrls.filter((u) => !sameSite(u, finalOrigin));
       if (foreign.length) add({ id: 'sitemap-foreign-host', cat: 'seo', sev: 'high', title: `Sitemap lists URLs on another domain (${host(foreign[0])})`, detail: `${foreign.length} of ${sitemapUrls.length} URLs. Google treats them as a different site.`, evidence: foreign.slice(0, 3) });
       if (!isLocalHost(finalOrigin) && sitemapUrls.some((u) => /localhost|127\.0\.0\.1|example\.com|yourdomain|your-domain/i.test(u))) add({ id: 'sitemap-placeholder-host', cat: 'seo', sev: 'high', title: 'Sitemap contains placeholder or localhost URLs', evidence: sitemapUrls.filter((u) => /localhost|example\.com|yourdomain|your-domain/i.test(u)).slice(0, 3) });
@@ -260,7 +260,7 @@ export async function scanSite(startUrl, opts = {}) {
     if (!p.lang) add({ id: 'lang-missing', cat: 'a11y', sev: 'medium', title: 'Missing <html lang>', dedupe: 'lang-missing', page: u });
     if (p.h1s.length === 0) add({ id: 'h1-missing', cat: 'seo', sev: 'medium', title: 'No H1 heading', page: u });
     else if (p.h1s.length > 1) add({ id: 'h1-multiple', cat: 'seo', sev: 'low', title: `${p.h1s.length} H1 headings`, detail: p.h1s.slice(0, 3).join(' | '), page: u });
-    if (p.robotsMeta && /noindex/i.test(p.robotsMeta)) { const home = new URL(u).pathname === '/' || u === startUrl; add({ id: 'noindex', cat: 'seo', sev: home ? 'critical' : 'medium', title: home ? 'Your homepage is set to noindex, Google will drop the site' : 'Pages set to noindex (check this is intended)', detail: p.robotsMeta, page: u, dedupe: home ? 'noindex-home' : 'noindex-pages' }); }
+    if (isNoindexDirective(p.robotsMeta)) { const home = new URL(u).pathname === '/' || u === startUrl; add({ id: 'noindex', cat: 'seo', sev: home ? 'critical' : 'medium', title: home ? 'Your homepage is set to noindex, Google will drop the site' : 'Pages set to noindex (check this is intended)', detail: p.robotsMeta, page: u, dedupe: home ? 'noindex-home' : 'noindex-pages' }); }
     if (p.canonical) {
       try {
         const c = new URL(p.canonical, u);
