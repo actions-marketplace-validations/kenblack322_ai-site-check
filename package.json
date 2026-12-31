@@ -1,6 +1,6 @@
 {
   "name": "ai-site-check",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "description": "Free MCP server and CLI that checks a website before launch: dead backends, broken forms, leaked keys, AI crawler access, llms.txt, sitemap, plus Webflow redirect CSV and CMS CSV validation.",
   "type": "module",
   "bin": {
@@ -50,7 +50,7 @@
   "homepage": "https://misharin.dev/tools/site-check",
   "license": "MIT",
   "scripts": {
-    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/redos.test.mjs && node test/fixture.test.mjs && node test/mcp-local.test.mjs && node test/headers.test.mjs",
+    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/redos.test.mjs && node test/fixture.test.mjs && node test/mcp-local.test.mjs && node test/headers.test.mjs && node test/aeo.test.mjs",
     "build": "echo \"No build step needed\""
   },
   "dependencies": {

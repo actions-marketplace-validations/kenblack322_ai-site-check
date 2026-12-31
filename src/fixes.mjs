@@ -124,6 +124,11 @@ Object.assign(T, {
   'schema-sameas-missing': () => 'Add "sameAs": [LinkedIn, GitHub, X, Crunchbase or Wikipedia profile URLs] to your Organization or Person JSON-LD.',
   'feed-missing': (f, b) => NOCODE(b) ? 'Webflow generates RSS for CMS collections: enable it in the collection settings and add <link rel="alternate" type="application/rss+xml" href="..."> to the head.' : 'Generate an RSS feed for blog posts (for example /blog/feed.xml) and link it in <head> with rel="alternate" type="application/rss+xml".',
   'keyword-stuffing': (f) => `Rewrite the page so ${f.title.split('"')[1] || 'the main keyword'} appears naturally, use synonyms and say things once.`,
+  'llms-txt-not-link': () => 'Edit /llms.txt so every "- " item under an H2 is a link: "- [Page name](https://absolute-url): what it covers". Move free text such as FAQ answers or contact lines into a paragraph above the first H2 section, or link each item to the page that answers it.',
+  'llms-txt-no-descriptions': () => 'In /llms.txt add a short ": description" after each link, for example "- [Pricing](https://example.com/pricing): plans, limits and what is included".',
+  'llms-txt-too-many-links': () => 'Cut /llms.txt down to the 10 to 40 pages that matter most. Move the rest under an "## Optional" section or into /llms-full.txt.',
+  'llms-txt-broken-links': () => 'Fix or remove the llms.txt links that do not open: update moved pages to their new address, remove deleted ones, and for API or MCP endpoints that refuse GET link their documentation page instead.',
+  'date-not-visible': (f, b) => NOCODE(b) ? 'On the page or CMS template show the date as text near the title ("Last updated" bound to the Updated date field), matching dateModified in the JSON-LD.' : 'Show the publish and update dates as visible text near the title ("Last updated 12 December 2026"), from the same value as dateModified in the JSON-LD.',
 });
 
 export function fixPrompt(f, builder) {

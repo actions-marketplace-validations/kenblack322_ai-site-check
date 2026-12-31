@@ -6,7 +6,7 @@ import { detectBuilder, BUILDER_DEFAULTS, DEFAULT_FAVICON_SHA1 } from './detect.
 import { createHash } from 'node:crypto';
 import { makeScope, scopedFetch } from './headers.mjs';
 import { promises as dnsp } from 'node:dns';
-import { collectExtra, keyboardAudit, extraFindings, detectCmp, isTrackingHit, rawHtmlChecks, aiVisibility } from './extra.mjs';
+import { collectExtra, keyboardAudit, extraFindings, detectCmp, isTrackingHit, rawHtmlChecks, aiVisibility, llmsTxtLinkCheck, answerReadiness } from './extra.mjs';
 import { PLACEHOLDER_PATTERNS, STOCK_NAMES, FAKE_COMPANIES, STOCK_AVATAR_HOSTS, TESTIMONIAL_HEADING, BIG_BRANDS, SOCIAL_ROOTS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, decodeJwt, mask } from './patterns.mjs';
 
 const NOT_FOUND_TEXT = /\b404\b.{0,80}(not found|doesn't exist|does not exist)|page not found|oops! page not found|this page could not be found|we couldn't find (that|this) page/i;
@@ -189,12 +189,17 @@ export async function scanSite(startUrl, opts = {}) {
       if (isFirst) await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       const SITE_LEVEL = ['consent-missing', 'tracking-before-consent', 'analytics-missing', 'analytics-duplicate', 'datalayer-missing', 'keyboard-trap', 'focus-not-visible', 'form-default-messages'];
       for (const f of extraFindings(x, { pageUrl: url, pageText: d.text, trackingHits, cmp, keyboard })) add({ ...f, dedupe: f.dedupe || (SITE_LEVEL.includes(f.id) ? f.id : `${f.id}|${url}`) });
+      for (const f of answerReadiness({ html: x.html || raw.body || '', text: d.text || '', url })) add({ ...f, page: url, dedupe: `${f.id}|${url}` });
       if (isFirst) {
         const o = new URL(url).origin;
         const rb = await politeFetch(`${o}/robots.txt`, { timeout: 8000 }); meta.requests++;
         const lb = await politeFetch(`${o}/llms.txt`, { timeout: 8000 }); meta.requests++;
         const llmsTxt = lb.status === 200 && !/<html|<!doctype/i.test((lb.body || '').slice(0, 300)) ? lb.body : null;
         for (const f of aiVisibility({ html: raw.body || '', text: d.text || '', robotsTxt: rb.status === 200 ? rb.body : '', llmsTxt, isHome: true })) add({ ...f, page: url, dedupe: f.id });
+        if (llmsTxt) {
+          const lc = await llmsTxtLinkCheck(llmsTxt, { origin: o, fetchStatus: async (u) => { meta.requests++; return (await politeFetch(u, { timeout: 8000 })).status; } });
+          for (const f of lc.findings) add({ ...f, page: `${o}/llms.txt`, dedupe: f.id });
+        }
       }
       if (isFirst) for (const f of rawHtmlChecks(raw.body).findings) if (['render-blocking-script', 'analytics-missing', 'analytics-duplicate'].includes(f.id) && !(f.id === 'analytics-missing' && trackingHits.length)) add({ ...f, page: url, dedupe: f.id });
     } catch (e) { /* extra checks must never break the main scan */ }

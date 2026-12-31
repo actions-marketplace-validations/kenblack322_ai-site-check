@@ -9,7 +9,7 @@ Free, read-only checks by ai-site-check (127 checks, list at https://misharin.de
 
 ## Pick the right check
 
-- **Quick check** (seconds, no browser): MCP tool `check_site` with the URL. Backend liveness, fake forms, exposed keys, builder defaults, meta, sitemap, JSON-LD, render-blocking scripts, consent tools found.
+- **Quick check** (seconds, no browser): MCP tool `check_site` with the URL. Backend liveness, fake forms, exposed keys, builder defaults, meta, sitemap, JSON-LD, render-blocking scripts, consent tools found, llms.txt format, answer readiness (question headings, direct answers, visible update date).
 - **Full scan** (30 to 120 s, local browser): MCP tool `scan_site_full` from the `site-check-local` server. Several pages, mobile layout, broken links, accessibility (axe), keyboard traps, images, tracking before consent. If it reports that no browser is installed, ask before running `npx playwright install chromium-headless-shell`.
 - **One page's SEO and link preview**: `check_meta`.
 - **Structured data**: `generate_schema` writes valid JSON-LD for Organization, Article, FAQPage, Product, Event and more.

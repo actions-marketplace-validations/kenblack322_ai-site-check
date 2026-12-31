@@ -6,9 +6,9 @@ import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask, f
 import { parseRobots, makeCollector, trunc, UA_TOKEN, htmlToText } from './util.mjs';
 import { enrich } from './report.mjs';
 import { scopedFetch, makeScope } from './headers.mjs';
-import { rawHtmlChecks, validateJsonLd, aiVisibility } from './extra.mjs';
+import { rawHtmlChecks, validateJsonLd, aiVisibility, llmsTxtLinkCheck, answerReadiness, LLMS_LINK_SAMPLE } from './extra.mjs';
 
-export const QUICK_VERSION = '0.4.7';
+export const QUICK_VERSION = '0.4.8';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;
@@ -129,7 +129,7 @@ function visibleText(html) {
   return htmlToText(html);
 }
 
-export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinity, allowLocal = false, headers = null } = {}) {
+export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinity, allowLocal = false, llmsLinkMax = LLMS_LINK_SAMPLE, headers = null } = {}) {
   const t0 = Date.now();
   const v = allowLocal && /^http:\/\/localhost:\d+/.test(input) ? { url: new URL(input).href, host: 'localhost' } : await validateTarget(input);
   if (v.error) return { error: v.error };
@@ -200,6 +200,15 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   const llms = await get(`${origin}/llms.txt`, { timeout: 6000 }); meta.requests++;
   const llmsTxt = llms.status === 200 && !/<html|<!doctype/i.test(llms.body.slice(0, 300)) ? llms.body.slice(0, 200000) : null;
   for (const f of aiVisibility({ html, text, robotsTxt: robotsRes.status === 200 ? robotsRes.body : '', llmsTxt, isHome: true })) add(f);
+  // llms.txt links on this site: GET, up to llmsLinkMax (20; the hosted Worker passes 0 for its subrequest budget), 4 at a time, body not read
+  if (llmsTxt && llmsLinkMax > 0) {
+    const linkStatus = async (u) => { meta.requests++; try { const r = await scopedFetch(u, { headers: { 'user-agent': UA, accept: '*/*' }, redirect: 'follow', signal: AbortSignal.timeout(5000) }, scope); try { await r.body?.cancel(); } catch {} return r.status; } catch { return 0; } };
+    const lc = await llmsTxtLinkCheck(llmsTxt, { origin, fetchStatus: linkStatus, max: llmsLinkMax });
+    meta.llmsLinks = { checked: lc.checked, total: lc.total, broken: lc.broken.length };
+    for (const f of lc.findings) add(f);
+  }
+  // answer readiness: question headings, direct answers, visible dates, lists and tables (content pages only)
+  for (const f of answerReadiness({ html, text, url: home.url })) add(f);
 
   const ldBlocks = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
   if (ldBlocks.length) {

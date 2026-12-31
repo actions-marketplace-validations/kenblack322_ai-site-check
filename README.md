@@ -58,7 +58,8 @@ What makes an AI-built site lose customers or look unfinished:
 - **Structured data**: invalid JSON-LD, missing fields Google requires per type, non ISO dates, FAQ schema that is not visible on the page.
 - **Images**: heavy files, JPG/PNG that should be WebP, images far larger than shown, no srcset, no lazy loading, a lazy hero image.
 - **Accessibility and markup**: keyboard traps and invisible focus (tested by pressing Tab), duplicate ids, render-blocking scripts, default Webflow form messages.
-- **AI visibility**: AI search bots blocked in robots.txt, missing or broken llms.txt, hidden instructions aimed at AI assistants (prompt injection), articles without date or author, no sameAs profiles, blog without RSS, keyword stuffing.
+- **AI visibility**: AI search bots blocked in robots.txt, missing or broken llms.txt (list items that are not links, links without a description, more than 80 links, linked pages that do not answer a GET), hidden instructions aimed at AI assistants (prompt injection), articles without date or author, no sameAs profiles, blog without RSS, keyword stuffing.
+- **Answer readiness** (suggestions, content pages only): share of H2/H3 headings phrased as questions, question headings not followed by a short direct answer, update date only in JSON-LD and not visible on the page, long pages without lists or tables.
 - **Full scan only**: all pages in a real browser, mobile layout at 375px, broken links and buttons, accessibility (axe), speed.
 
 Every issue comes with a prompt you can paste into your builder. Read-only: nothing is ever submitted to the site, robots.txt is respected.
@@ -160,7 +161,7 @@ Runs on your machine. The scan is passive: it loads public pages like a visitor,
 
 Outbound requests, all of them:
 
-- The site you asked to check: its public pages, robots.txt, sitemap and its own JavaScript.
+- The site you asked to check: its public pages, robots.txt, sitemap, llms.txt (and up to 20 links in it that point to the same site, one GET each) and its own JavaScript.
 - DNS over HTTPS lookups to Cloudflare's public resolver (`cloudflare-dns.com`) for the checked hostname and any Supabase project host found in its code, to tell a live backend from a deleted one. Only that hostname is sent.
 - In the local MCP server, every tool except `check_site` and `scan_site_full` is forwarded to the hosted server at `https://misharin.dev/mcp` with the arguments you passed (a URL, a CSV, a list of redirects).
 

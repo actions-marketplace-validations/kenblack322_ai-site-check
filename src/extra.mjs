@@ -1,6 +1,7 @@
 // Extra checks: consent and tracking, analytics, images, JSON-LD, keyboard focus, duplicate ids,
 // render-blocking scripts, default form messages. Written from scratch for ai-site-check.
 // Pure helpers work on raw HTML (quick check, Worker) and on data collected in the browser (full scan).
+import { htmlToText } from './util.mjs';
 
 // ---------- trackers and consent ----------
 export const TRACKERS = [
@@ -263,6 +264,7 @@ export function aiVisibility({ html = '', text = '', robotsTxt = null, llmsTxt =
     if (!/\]\([^)]{1,500}\)|https?:\/\/\S/.test(l)) probs.push('no links');
     if (/<html|<!doctype/i.test(l.slice(0, 300))) probs.length = 0, probs.push('serves an HTML page instead of Markdown');
     if (probs.length) out.push({ id: 'llms-txt-malformed', cat: 'seo', sev: 'low', title: `llms.txt is incomplete (${probs.join(', ')})`, detail: 'Expected format: "# Site name", a "> one-line summary", then "## Sections" with [title](url): description links.' });
+    if (!/<html|<!doctype/i.test(l.slice(0, 300))) out.push(...llmsTxtFormat(l));
   }
   // hidden instructions for AI (prompt injection)
   const HIDDEN_ATTR = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|\shidden(?:[\s=]|$)|aria-hidden=["']true/i;
@@ -299,6 +301,173 @@ export function aiVisibility({ html = '', text = '', robotsTxt = null, llmsTxt =
     const [top, n] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || [];
     const share = n / words.length;
     if (share > 0.04) out.push({ id: 'keyword-stuffing', cat: 'seo', sev: 'low', title: `"${top}" makes up ${(share * 100).toFixed(1)}% of the words`, detail: 'Repeating one keyword this often reads as stuffing. In the Princeton GEO study keyword stuffing lowered visibility in AI answers. Use natural synonyms.' });
+  }
+  return out;
+}
+
+// ---------- llms.txt format (llmstxt.org): list items, descriptions, length, links that answer ----------
+export const LLMS_MANY_LINKS = 80;
+export const LLMS_LINK_SAMPLE = 20;
+const LLMS_LINK = /^\[([^\]\n]{0,500})\]\(([^()\s]{0,2000})\)(.*)$/;
+
+// Parse the H2 file lists. Returns list items with line numbers; link items carry name, url and the text after the link.
+export function parseLlmsLists(txt) {
+  const items = [];
+  let fence = false, section = null;
+  String(txt || '').replace(/^﻿/, '').split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trimEnd();
+    if (/^\s{0,3}(```|~~~)/.test(line)) { fence = !fence; return; }
+    if (fence) return;
+    const h = /^(#{1,6})\s+(\S.{0,300})$/.exec(line);
+    if (h) { section = h[1].length === 2 ? h[2].trim() : h[1].length === 1 ? null : section; return; }
+    const li = /^(\s{0,12})[-*+]\s+(\S.*)$/.exec(line);
+    if (!li || section === null) return;
+    const body = li[2].trim().slice(0, 3000);
+    const m = LLMS_LINK.exec(body);
+    items.push(m ? { n: i + 1, section, link: true, name: m[1].trim(), url: m[2].trim(), rest: m[3] } : { n: i + 1, section, link: false, raw: body });
+  });
+  return items;
+}
+
+export function llmsTxtFormat(txt) {
+  const out = [];
+  const items = parseLlmsLists(txt);
+  const texts = items.filter((x) => !x.link);
+  const links = items.filter((x) => x.link && x.url);
+  if (texts.length) out.push({ id: 'llms-txt-not-link', cat: 'seo', sev: 'low', title: `llms.txt has ${texts.length} list item(s) that are not links`, detail: `The llmstxt.org format expects every "- " item under an H2 to be a Markdown link: "- [Page name](https://...): what it covers". Parsers and AI agents skip or misread plain text items. For example ${texts.slice(0, 3).map((x) => `line ${x.n}: "${x.raw.slice(0, 60)}"`).join('; ')}. Move free text (FAQ, contact lines) into a paragraph above the first H2, or turn each item into a link to the page that answers it.` });
+  const noDesc = links.filter((x) => !/^\s*:\s*\S/.test(x.rest));
+  if (noDesc.length) out.push({ id: 'llms-txt-no-descriptions', cat: 'seo', sev: 'info', title: `${noDesc.length} of ${links.length} llms.txt link(s) have no ": description"`, detail: `A short note after each link ("- [Pricing](https://...): plans and limits") tells an agent which page to open without fetching all of them. For example ${noDesc.slice(0, 3).map((x) => `line ${x.n} (${x.name.slice(0, 40) || x.url.slice(0, 40)})`).join(', ')}.` });
+  if (links.length > LLMS_MANY_LINKS) out.push({ id: 'llms-txt-too-many-links', cat: 'seo', sev: 'low', title: `llms.txt lists ${links.length} links`, detail: `Over ${LLMS_MANY_LINKS} links makes llms.txt a sitemap copy instead of a short map of the pages that matter. Agents load it into limited context. Keep the 10 to 40 most useful pages, put the rest under an "## Optional" section or in /llms-full.txt.` });
+  return out;
+}
+
+// Same-site links in llms.txt that do not answer 2xx or 3xx. fetchStatus(url) -> HTTP status (0 = no answer); the caller
+// owns the request (GET, redirects followed, short timeout). Only links on the checked site are requested, at most `max`.
+export async function llmsTxtLinkCheck(txt, { origin, fetchStatus, max = LLMS_LINK_SAMPLE, concurrency = 4 } = {}) {
+  if (!origin || typeof fetchStatus !== 'function') return { checked: 0, total: 0, broken: [], findings: [] };
+  const bare = (h) => String(h).toLowerCase().replace(/^www\./, '');
+  const host = bare(new URL(origin).hostname);
+  const seen = new Set(), same = [];
+  let offsite = 0;
+  for (const x of parseLlmsLists(txt)) {
+    if (!x.link || !x.url || /^(#|mailto:|tel:|javascript:|data:)/i.test(x.url)) continue;
+    let u;
+    try { u = new URL(x.url, origin); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    if (bare(u.hostname) !== host) { offsite++; continue; }
+    u.hash = '';
+    if (seen.has(u.href)) continue;
+    seen.add(u.href); same.push({ url: u.href, n: x.n });
+  }
+  const probe = same.slice(0, max), broken = [];
+  for (let i = 0; i < probe.length; i += concurrency) {
+    await Promise.all(probe.slice(i, i + concurrency).map(async (l) => {
+      let s = 0;
+      try { s = Number(await fetchStatus(l.url)) || 0; } catch { s = 0; }
+      if (!(s >= 200 && s < 400)) broken.push({ ...l, status: s });
+    }));
+  }
+  broken.sort((a, b) => a.n - b.n);
+  const findings = [];
+  if (broken.length) {
+    const hard = broken.some((b) => b.status === 0 || b.status === 404 || b.status === 410 || b.status >= 500);
+    const api = broken.some((b) => b.status === 405 || b.status === 401 || b.status === 403);
+    findings.push({ id: 'llms-txt-broken-links', cat: 'seo', sev: hard ? 'medium' : 'low', title: `${broken.length} of ${probe.length} checked llms.txt link(s) do not open`, detail: `A GET request (Accept */*, as most AI agents send) got no 2xx or 3xx answer: ${broken.slice(0, 5).map((b) => `${b.url.slice(0, 80)} (${b.status || 'no answer'}, line ${b.n})`).join(', ')}${broken.length > 5 ? `, and ${broken.length - 5} more` : ''}. AI agents follow these links and give up on dead ones.${api ? ' A 405, 401 or 403 usually means an API or MCP endpoint that does not answer GET: link its documentation page instead.' : ''}${same.length > probe.length ? ` Checked the first ${probe.length} of ${same.length} links on this site.` : ''}${offsite ? ` ${offsite} link(s) to other sites were not requested.` : ''}` });
+  }
+  return { checked: probe.length, total: same.length, offsite, broken: broken.map((b) => ({ url: b.url, status: b.status, line: b.n })), findings };
+}
+
+// ---------- answer readiness: question headings, direct answers, visible dates, lists and tables ----------
+// Low severity suggestions (info, or low for a date that only machines can see). Only on content pages: enough text,
+// some H2/H3 structure, and not a legal, account, cart or contact page.
+const NON_CONTENT_PATH = /\/(privacy|terms|legal|imprint|impressum|cookies?|gdpr|login|log-in|sign-?in|sign-?up|register|account|cart|basket|checkout|search|404|thank-?you|contact|unsubscribe)(\/|\.html?$|$)/i;
+const Q_WH = /^(how|what|why|when|where|which|who|whose)\s+(is|are|was|were|do|does|did|can|could|should|will|would|may|must|has|have|to|much|many|long|often|far|old|big|kind|type|types|happens)\b/i;
+const Q_AUX = /^(is|are|was|were|do|does|did|can|could|should|will|would|may|must|has|have)\s+(i|you|we|they|it|he|she|my|your|our|their|the|a|an|this|that|there|these|those|any|anyone|someone)\b/i;
+const FLUFF = /^(in this (article|post|guide|section|page)|great question|good question|let'?s|before we|when it comes to|have you ever|imagine|we are often asked|we're often asked|many people|it'?s a (common|good|great) question|this is a (common|good|great) question|wondering)/i;
+const DATE_IN_TEXT = /\b(19|20)\d\d-[01]\d-[0-3]\d\b|\b[0-3]?\d[./][01]?\d[./](19|20)\d\d\b|\b[01]?\d\/[0-3]?\d\/(19|20)\d\d\b|\b[0-3]?\d(st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,6}\.?,?\s+(19|20)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,6}\.?\s+[0-3]?\d(st|nd|rd|th)?,?\s+(19|20)\d\d\b/i;
+const UPDATED_WORD = /\b(last\s+)?(updated|modified|reviewed|revised)\b/i;
+
+// Remove <tag ...>...</tag> blocks by index scan (no backtracking): nav, header, footer, aside, script, style.
+function stripBlocks(html, tags) {
+  const lower = html.toLowerCase();
+  let out = '', i = 0;
+  const re = new RegExp(`<(${tags.join('|')})\\b`, 'g');
+  for (;;) {
+    re.lastIndex = i;
+    const m = re.exec(lower);
+    if (!m) { out += html.slice(i); break; }
+    out += html.slice(i, m.index);
+    const close = lower.indexOf(`</${m[1]}`, m.index + 1);
+    if (close === -1) { i = html.length; break; }
+    const gt = lower.indexOf('>', close);
+    i = gt === -1 ? html.length : gt + 1;
+  }
+  return out;
+}
+
+// H2 and H3 headings with the text that follows each one (up to the next heading).
+export function headingsWithAnswers(html) {
+  const lower = html.toLowerCase();
+  const re = /<h([1-6])\b/g;
+  const heads = [], nextClose = {};
+  let m;
+  while ((m = re.exec(lower)) && heads.length < 300) {
+    const gt = lower.indexOf('>', m.index);
+    if (gt === -1) break;
+    // cache the next closing tag per level, so many unclosed openers stay linear
+    const L = m[1];
+    if (nextClose[L] === undefined || (nextClose[L] !== -1 && nextClose[L] <= gt)) nextClose[L] = lower.indexOf(`</h${L}`, gt);
+    const close = nextClose[L];
+    if (close === -1 || close - gt > 2000) { re.lastIndex = gt + 1; continue; }
+    heads.push({ level: Number(L), start: m.index, inner: html.slice(gt + 1, close), end: lower.indexOf('>', close) + 1 || close });
+    re.lastIndex = close;
+  }
+  return heads.map((h, i) => {
+    const next = heads[i + 1] ? heads[i + 1].start : Math.min(html.length, h.end + 4000);
+    return { level: h.level, text: htmlToText(h.inner).replace(/\s+/g, ' ').trim(), after: htmlToText(html.slice(h.end, Math.min(next, h.end + 4000))).replace(/\s+/g, ' ').trim() };
+  }).filter((h) => h.level === 2 || h.level === 3);
+}
+
+export const isQuestion = (t) => /[?\uFF1F]\s*$/.test(t) || ((Q_WH.test(t) || Q_AUX.test(t)) && t.split(/\s+/).length >= 3);
+export function firstSentence(t) {
+  const s = String(t || '').slice(0, 600);
+  const m = /^(.{1,400}?[.!?])(\s|$)/.exec(s);
+  return (m ? m[1] : s.slice(0, 400)).trim();
+}
+export function isDirectAnswer(t) {
+  const s = firstSentence(t);
+  const words = s.split(/\s+/).filter(Boolean).length;
+  return words >= 2 && words <= 35 && !/\?$/.test(s) && !FLUFF.test(s);
+}
+
+export function answerReadiness({ html = '', text = '', url = '' } = {}) {
+  const out = [];
+  html = String(html || '').slice(0, 1500000);
+  let path = '/';
+  try { path = new URL(url).pathname; } catch {}
+  const words = (String(text).match(/\S+/g) || []).length;
+  if (words < 250 || NON_CONTENT_PATH.test(path)) return out;
+  const main = stripBlocks(html, ['script', 'style', 'noscript', 'template', 'svg', 'nav', 'header', 'footer', 'aside']);
+  const heads = headingsWithAnswers(main).filter((h) => h.text.length >= 3 && h.text.length <= 200);
+  // question headings
+  const qs = heads.filter((h) => isQuestion(h.text));
+  if (heads.length >= 4 && qs.length / heads.length < 0.2) out.push({ id: 'headings-not-questions', cat: 'seo', sev: 'info', title: `${qs.length} of ${heads.length} H2/H3 headings are phrased as questions`, detail: `AI answer engines match user questions to headings. Where a section answers something people ask, phrase the heading as that question (for example "How long does a Webflow migration take?" instead of "${heads.find((h) => !isQuestion(h.text))?.text.slice(0, 50) || 'Timeline'}"). Not every heading needs to be a question.` });
+  // direct answer after a question heading
+  const indirect = qs.filter((h) => !isDirectAnswer(h.after));
+  if (qs.length >= 2 && indirect.length && indirect.length / qs.length >= 0.5) out.push({ id: 'answer-not-direct', cat: 'seo', sev: 'info', title: `${indirect.length} of ${qs.length} question headings are not followed by a direct answer`, detail: `The first sentence after a question heading is what AI engines quote. Start with a short declarative answer (under about 30 words), then explain. For example "${indirect[0].text.slice(0, 60)}" is followed by "${firstSentence(indirect[0].after).slice(0, 80) || '(no text)'}".` });
+  // visible date when the page declares one for machines
+  const ldModified = /"dateModified"\s*:\s*"[^"]{4,40}"|property=["']article:modified_time["']/i.test(html);
+  const ldPublished = /"datePublished"\s*:\s*"[^"]{4,40}"|property=["']article:published_time["']/i.test(html);
+  const visibleText = String(text);
+  const visibleDate = DATE_IN_TEXT.test(visibleText) || /<time\b[^>]*>\s*[^<\s]/i.test(main);
+  if ((ldModified || ldPublished) && !visibleDate) out.push({ id: 'date-not-visible', cat: 'seo', sev: 'low', title: ldModified ? 'Update date only in structured data, not on the page' : 'Publish date only in structured data, not on the page', detail: `The page declares ${ldModified ? 'dateModified' : 'datePublished'} in JSON-LD or meta tags, but readers see no date. Show it in the text ("Last updated 12 December 2026") so people and AI engines that read the page agree it is current.` });
+  else if (ldModified && visibleDate && !UPDATED_WORD.test(visibleText) && ldPublished) out.push({ id: 'date-not-visible', cat: 'seo', sev: 'info', title: 'No visible "last updated" date', detail: 'The page shows a date and declares dateModified, but no "Updated" or "Last updated" label. Label the update date so readers and AI engines see how fresh the page is.' });
+  // lists and tables for structured facts
+  if (words >= 500 && heads.length >= 2) {
+    const ml = main.toLowerCase();
+    const liCount = (ml.match(/<li\b/g) || []).length;
+    const hasTable = /<table\b/.test(ml) || /<dl\b/.test(ml);
+    if (!hasTable && liCount < 3) out.push({ id: 'facts-not-structured', cat: 'seo', sev: 'info', title: 'Long page without lists or tables', detail: `${words} words in the content and no list or table outside the menu and footer. Steps, specs, prices and comparisons are easier for AI engines to extract and quote as a list or a table.` });
   }
   return out;
 }
