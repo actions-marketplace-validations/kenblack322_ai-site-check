@@ -100,6 +100,7 @@ Object.assign(T, {
   'datalayer-missing': () => 'Add window.dataLayer = window.dataLayer || []; before the GTM snippet, and push consent defaults into it before GTM loads.',
   'jsonld-invalid': (f, b) => `Fix the JSON-LD block so it is valid JSON (check quotes, trailing commas, unescaped line breaks in CMS text). ${NOCODE(b) ? 'On CMS template pages, rich text or long text fields with quotes break JSON: use plain text fields or escape them.' : ''} Validate at validator.schema.org. Generate a clean block at misharin.dev/tools/schema-generator.`,
   'jsonld-incomplete': (f) => `Complete the structured data: ${f.detail || ''} Validate with Google Rich Results Test. A ready block can be generated at misharin.dev/tools/schema-generator.`,
+  'jsonld-recommended': (f) => `Add the recommended structured data properties: ${f.detail || ''} They are optional, but help search engines show the page with a title, image and date.`,
   'jsonld-faq-not-visible': () => 'Only include questions in FAQPage schema that are visible on the page, word for word, or remove the FAQ schema.',
   'jsonld-rating-not-visible': () => 'Remove aggregateRating from the schema unless the reviews are shown on the page and are real.',
   'jsonld-missing': (f, b) => NOCODE(b) ? 'Add Organization and WebSite JSON-LD in Site settings, Custom code, Head (generate it at misharin.dev/tools/schema-generator), and Article schema on blog CMS templates.' : 'Add JSON-LD to index.html: Organization (name, url, logo, sameAs) and WebSite (name, url). Generate it at misharin.dev/tools/schema-generator.',
@@ -117,6 +118,7 @@ Object.assign(T, {
 Object.assign(T, {
   'ai-search-bots-blocked': (f, b) => NOCODE(b) ? 'Open Site settings, SEO, robots.txt and remove the Disallow rules for these AI search bots (keep them allowed). Training bots like GPTBot or Google-Extended can stay blocked if you prefer.' : 'Edit public/robots.txt: remove Disallow rules for OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Googlebot and Bingbot. Keep training bots (GPTBot, ClaudeBot, Google-Extended) as you prefer.',
   'llms-txt-missing': (f, b) => NOCODE(b) ? 'Webflow serves llms.txt from a file: create a Markdown llms.txt ("# Site name", "> one-line summary", then "## Pages" with [title](url): description lines) and host it at /llms.txt (in Webflow via a reverse proxy or a redirect to a hosted file).' : 'Create public/llms.txt in Markdown: "# <Site name>", a "> one-line summary", then "## Pages" with "- [Title](https://...): what it is" for the 5 to 15 most important pages.',
+  'llms-txt-no-links': () => 'Add the key pages to /llms.txt: "## Section" headings with "- [Page name](absolute URL): short description" lines, 10 to 40 pages that answer what visitors ask most.',
   'llms-txt-malformed': () => 'Rewrite /llms.txt to the llmstxt.org format: "# Site name", "> summary", then "## Section" headings with "- [Title](absolute URL): short description" lines. Serve it as plain text, not HTML.',
   'ai-prompt-injection': () => 'Remove the hidden text or HTML comment that gives instructions to AI assistants. Search and AI engines treat it as manipulation. Check plugins, embeds and custom code for where it comes from.',
   'article-date-missing': (f, b) => NOCODE(b) ? 'On the blog CMS template add a visible date (bind the Published date field) and add datePublished and dateModified to the Article JSON-LD in page settings.' : 'Add a visible publish date to article pages and datePublished (plus dateModified after real updates) to the Article JSON-LD.',
@@ -124,6 +126,11 @@ Object.assign(T, {
   'schema-sameas-missing': () => 'Add "sameAs": [LinkedIn, GitHub, X, Crunchbase or Wikipedia profile URLs] to your Organization or Person JSON-LD.',
   'feed-missing': (f, b) => NOCODE(b) ? 'Webflow generates RSS for CMS collections: enable it in the collection settings and add <link rel="alternate" type="application/rss+xml" href="..."> to the head.' : 'Generate an RSS feed for blog posts (for example /blog/feed.xml) and link it in <head> with rel="alternate" type="application/rss+xml".',
   'keyword-stuffing': (f) => `Rewrite the page so ${f.title.split('"')[1] || 'the main keyword'} appears naturally, use synonyms and say things once.`,
+  'llms-txt-not-link': () => 'Edit /llms.txt so every "- " item under an H2 is a link: "- [Page name](https://absolute-url): what it covers". Move free text such as FAQ answers or contact lines into a paragraph above the first H2 section, or link each item to the page that answers it.',
+  'llms-txt-no-descriptions': () => 'In /llms.txt add a short ": description" after each link, for example "- [Pricing](https://example.com/pricing): plans, limits and what is included".',
+  'llms-txt-too-many-links': () => 'Cut /llms.txt down to the 10 to 40 pages that matter most. Move the rest under an "## Optional" section or into /llms-full.txt.',
+  'llms-txt-broken-links': () => 'Fix or remove the llms.txt links that do not open: update moved pages to their new address, remove deleted ones, and for API or MCP endpoints that refuse GET link their documentation page instead.',
+  'date-not-visible': (f, b) => NOCODE(b) ? 'On the page or CMS template show the date as text near the title ("Last updated" bound to the Updated date field), matching dateModified in the JSON-LD.' : 'Show the publish and update dates as visible text near the title ("Last updated 12 December 2026"), from the same value as dateModified in the JSON-LD.',
 });
 
 export function fixPrompt(f, builder) {

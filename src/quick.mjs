@@ -6,9 +6,9 @@ import { PLACEHOLDER_PATTERNS, SECRET_PATTERNS, JWT_RE, SUPABASE_URL_RE, mask, f
 import { parseRobots, makeCollector, trunc, UA_TOKEN, htmlToText } from './util.mjs';
 import { enrich } from './report.mjs';
 import { scopedFetch, makeScope } from './headers.mjs';
-import { rawHtmlChecks, validateJsonLd, aiVisibility } from './extra.mjs';
+import { rawHtmlChecks, validateJsonLd, aiVisibility, llmsTxtLinkCheck, answerReadiness, noindexFor, LLMS_LINK_SAMPLE } from './extra.mjs';
 
-export const QUICK_VERSION = '0.4.6';
+export const QUICK_VERSION = '0.4.9';
 const UA = `Mozilla/5.0 (compatible; ${UA_TOKEN.replace('Prototype/0.1', 'Check/' + QUICK_VERSION)}; +https://misharin.dev/tools/site-check)`;
 const MAX_HTML = 2e6;
 const MAX_JS = 4e6;
@@ -129,7 +129,7 @@ function visibleText(html) {
   return htmlToText(html);
 }
 
-export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinity, allowLocal = false, headers = null } = {}) {
+export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinity, allowLocal = false, llmsLinkMax = LLMS_LINK_SAMPLE, headers = null } = {}) {
   const t0 = Date.now();
   const v = allowLocal && /^http:\/\/localhost:\d+/.test(input) ? { url: new URL(input).href, host: 'localhost' } : await validateTarget(input);
   if (v.error) return { error: v.error };
@@ -172,8 +172,7 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   if (!vals.description) add({ id: 'meta-description-missing', cat: 'seo', sev: 'medium', title: 'Homepage has no meta description' });
   if (!vals.ogImage) add({ id: 'og-image-missing', cat: 'seo', sev: 'medium', title: 'No social preview image (og:image)', detail: 'Links shared in WhatsApp, Slack, LinkedIn or X show no picture.' });
   else if (!/^https?:\/\//i.test(vals.ogImage)) add({ id: 'og-image-relative', cat: 'seo', sev: 'medium', title: 'og:image is a relative URL', detail: `${trunc(vals.ogImage, 80)}. Most link previews need an absolute https URL.` });
-  const robotsMeta = metaContent(head, 'robots') || '';
-  if (/noindex/i.test(robotsMeta) || /noindex/i.test(home.headers['x-robots-tag'] || '')) add({ id: 'noindex', cat: 'seo', sev: 'critical', title: 'Homepage tells search engines not to index it (noindex)', detail: 'Google and AI search will not show the site.' });
+  if (noindexFor({ html: head, xRobotsTag: home.headers['x-robots-tag'] || '' }).noindex) add({ id: 'noindex', cat: 'seo', sev: 'critical', title: 'Homepage tells search engines not to index it (noindex)', detail: 'Google and AI search will not show the site.' });
   if (!/<meta[^>]+name=["']viewport/i.test(head)) add({ id: 'no-viewport', cat: 'mobile', sev: 'high', title: 'No mobile viewport tag', detail: 'Phones render the desktop layout zoomed out.' });
   if (!/<html[^>]+lang=/i.test(html.slice(0, 2000))) add({ id: 'no-lang', cat: 'a11y', sev: 'low', title: 'Page language is not set (<html lang>)' });
   if (home.url.startsWith('http:')) add({ id: 'no-https', cat: 'security', sev: 'high', title: 'Site is served over plain http' });
@@ -200,6 +199,15 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   const llms = await get(`${origin}/llms.txt`, { timeout: 6000 }); meta.requests++;
   const llmsTxt = llms.status === 200 && !/<html|<!doctype/i.test(llms.body.slice(0, 300)) ? llms.body.slice(0, 200000) : null;
   for (const f of aiVisibility({ html, text, robotsTxt: robotsRes.status === 200 ? robotsRes.body : '', llmsTxt, isHome: true })) add(f);
+  // llms.txt links on this site: GET, up to llmsLinkMax (20; the hosted Worker passes 0 for its subrequest budget), 4 at a time, body not read
+  if (llmsTxt && llmsLinkMax > 0) {
+    const linkStatus = async (u) => { meta.requests++; try { const r = await scopedFetch(u, { headers: { 'user-agent': UA, accept: '*/*' }, redirect: 'follow', signal: AbortSignal.timeout(5000) }, scope); try { await r.body?.cancel(); } catch {} return r.status; } catch { return 0; } };
+    const lc = await llmsTxtLinkCheck(llmsTxt, { origin, fetchStatus: linkStatus, max: llmsLinkMax });
+    meta.llmsLinks = { checked: lc.checked, total: lc.total, broken: lc.broken.length };
+    for (const f of lc.findings) add(f);
+  }
+  // answer readiness: question headings, direct answers, visible dates, lists and tables (content pages only)
+  for (const f of answerReadiness({ html, text, url: home.url })) add(f);
 
   const ldBlocks = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
   if (ldBlocks.length) {
@@ -263,7 +271,7 @@ export async function quickCheck(input, { log = () => {}, maxCodeBytes = Infinit
   // sitemap
   const sm = robots.sitemaps[0] || `${origin}/sitemap.xml`;
   const smr = await get(sm, { timeout: 6000 }); meta.requests++;
-  if (smr.status !== 200 || !/<urlset|<sitemapindex/i.test(smr.body)) add({ id: 'no-sitemap', cat: 'seo', sev: 'low', title: 'No sitemap.xml', detail: 'Search engines find new pages slower.' });
+  if (smr.status !== 200 || !/<([A-Za-z_][\w.-]{0,40}:)?(urlset|sitemapindex)[\s>]/.test(smr.body)) add({ id: 'no-sitemap', cat: 'seo', sev: 'low', title: 'No sitemap.xml', detail: 'Search engines find new pages slower.' });
 
   return finish();
 

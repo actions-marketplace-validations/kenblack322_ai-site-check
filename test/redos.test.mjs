@@ -1,6 +1,6 @@
 // Timing guard: each previously ReDoS-prone function must handle 50,000 chars of adversarial input in under 200 ms.
 import { htmlToText, parseRobots } from '../src/util.mjs';
-import { robotsDecision, aiVisibility } from '../src/extra.mjs';
+import { robotsDecision, aiVisibility, llmsTxtFormat, answerReadiness } from '../src/extra.mjs';
 
 let fail = 0;
 const N = 50000;
@@ -53,6 +53,11 @@ const aiInputs = {
 for (const [k, html] of Object.entries(aiInputs)) timed(`aiVisibility html ${k}`, () => aiVisibility({ html, text: 'x'.repeat(500), robotsTxt: null, llmsTxt: null }));
 const llmsInputs = { 'link opens': rep(']('), 'http run': rep('http://'), 'paren spaces': '](' + ' '.repeat(N) };
 for (const [k, llmsTxt] of Object.entries(llmsInputs)) timed(`aiVisibility llms ${k}`, () => aiVisibility({ html: '', text: '', robotsTxt: null, llmsTxt }));
+const fmtInputs = { 'list dashes': rep('- '), 'bracket runs': '- ' + '['.repeat(N), 'link no close': rep('- [a](b'), 'hash run': '#'.repeat(N), 'fences': rep('```\n'), 'h2 then items': '## A\n' + rep('- [x](y\n') };
+for (const [k, t] of Object.entries(fmtInputs)) timed(`llmsTxtFormat ${k}`, () => llmsTxtFormat(t));
+const words = 'word '.repeat(300);
+const arInputs = { 'h2 opens': rep('<h2 '), 'h2 no close': rep('<h2>q?'), 'nav no close': rep('<nav>'), 'li run': rep('<li>'), 'date-like digits': words + '1'.repeat(N), 'month run': words + rep('dec 2 '), 'heading pairs': rep('<h2>How do I?</h2><p>In this</p>') };
+for (const [k, html] of Object.entries(arInputs)) timed(`answerReadiness ${k}`, () => answerReadiness({ html, text: words + html.slice(0, N), url: 'https://x.com/a' }));
 timed('aiVisibility robots', () => aiVisibility({ html: '', text: '', robotsTxt: robotsInputs['key then spaces'], llmsTxt: null }));
 
 // quick.mjs and scan.mjs text extraction go through htmlToText; sanity check behavior on a normal page.

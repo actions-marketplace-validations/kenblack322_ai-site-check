@@ -32,7 +32,8 @@ export function parseRobots(text) {
   const groups = [];
   let cur = null;
   let lastWasAgent = false;
-  for (const raw of (text || '').split(/\r?\n/)) {
+  // EOL is CR, LF or CRLF; a UTF-8 byte order mark may precede the first record (RFC 9309 2.2, 2.3)
+  for (const raw of String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)) {
     const line = raw.replace(/#.*/, '').trim();
     if (!line) continue;
     const ci = line.indexOf(':');

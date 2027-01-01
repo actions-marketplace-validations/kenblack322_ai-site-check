@@ -1,11 +1,25 @@
 {
   "identifier": "kenblack322-ai-site-check",
   "name": "AI Site Check",
-  "version": "0.4.6",
-  "description": "Free launch check for any website: dead backends, forms that send nothing, exposed keys, AI crawler access, llms.txt, sitemap and Webflow limits. 14 read-only tools, no sign-in.",
+  "version": "0.4.9",
+  "description": "Free MCP server that checks a website before launch: dead backends, forms that send nothing, exposed keys, AI crawler access, llms.txt, sitemap, Webflow limits, plus Webflow redirect CSV and CMS CSV validation. 14 read-only tools, no sign-in.",
   "author": "Iurii Misharin",
   "authorUrl": "https://misharin.dev",
   "homepage": "https://misharin.dev/tools/install-mcp",
   "cloudEndpoint": "https://misharin.dev/mcp",
-  "tags": ["website", "seo", "aeo", "llms-txt", "robots-txt", "sitemap", "webflow", "lovable", "supabase", "launch-check"]
+  "tags": [
+    "website",
+    "seo",
+    "aeo",
+    "llms-txt",
+    "robots-txt",
+    "sitemap",
+    "webflow",
+    "lovable",
+    "supabase",
+    "launch-check",
+    "redirects",
+    "csv-validator",
+    "ai-crawlers"
+  ]
 }

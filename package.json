@@ -1,7 +1,7 @@
 {
   "name": "ai-site-check",
-  "version": "0.4.6",
-  "description": "Free launch check for websites built with Lovable, Bolt, v0, Replit, Framer AI, Webflow AI or Cursor. CLI and MCP server. Finds dead backends, fake forms, exposed keys, builder defaults.",
+  "version": "0.4.9",
+  "description": "Free MCP server and CLI that checks a website before launch: dead backends, broken forms, leaked keys, AI crawler access, llms.txt, sitemap, plus Webflow redirect CSV and CMS CSV validation.",
   "type": "module",
   "bin": {
     "ai-site-check": "bin/ai-site-check.mjs"
@@ -36,12 +36,22 @@
     "mcp",
     "mcp-server",
     "supabase",
-    "launch-checklist"
+    "launch-checklist",
+    "webflow",
+    "webflow-cms",
+    "redirects",
+    "csv-validator",
+    "sitemap",
+    "robots-txt",
+    "ai-crawlers",
+    "website-launch-checklist",
+    "llms-txt"
   ],
   "homepage": "https://misharin.dev/tools/site-check",
   "license": "MIT",
   "scripts": {
-    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/redos.test.mjs && node test/fixture.test.mjs && node test/mcp-local.test.mjs && node test/headers.test.mjs",
+    "test": "node test/quick.test.mjs && node test/extra.test.mjs && node test/redos.test.mjs && node test/fixture.test.mjs && node test/mcp-local.test.mjs && node test/headers.test.mjs && node test/aeo.test.mjs && node test/spec.test.mjs",
+    "conformance": "node conformance/run.mjs",
     "build": "echo \"No build step needed\""
   },
   "dependencies": {
